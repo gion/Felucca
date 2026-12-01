@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* FELUCCA boot and main loop. Boot order: WDT first, boot-loop guard, fatal vectors,
  * guards; then LCD, input (TIMER5 IRQ, 10 kHz), audio (ALNK0 IRQ). */
+#include "pentarcade_glue.c"                 /* PENTARCADE: music games (hold HOME at power-on) */
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _pool_start[], _pool_end[], _rt_start[], _rt_end[], _rt_load[];
 #if FELUCCA_CPU2
@@ -252,6 +253,8 @@ static void fm1_main(void)
 #if FELUCCA_CDC
         cdc_task();
 #endif
+        if (games_poll(m))                              /* PENTARCADE took this frame: no UI (its sound plays on) */
+            continue;
         felucca_dbg.ui_frames++;
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
