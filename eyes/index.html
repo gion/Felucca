@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>There's music in your eyes</title>
+<style>
+/* VOICE: calm, curious, a lab bench at night
+   IDEA: a spectroscope: a dark room where frequency becomes light
+   PICTURE: the octave ladder, a vertical-ish band from rhythm to visible light, with a glowing swatch
+   COLOUR and TYPE: near-black ground, the spectrum itself is the only colour; Space Grotesk + IBM Plex Mono for numbers
+   LAYOUT: three stacked bands: ladder, rainbow piano, Lissajous; each tool at the top of its band */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#141419;--line:#26262e;--ink:#ecebf2;--dim:#8d8b99;--glow:#ff9a3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px}
+.lead{color:var(--dim);max-width:64ch;margin:0 0 20px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.4vw,24px)}
+button{font:inherit;font-size:15px;color:var(--ink);background:#1d1d24;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:#44444f}button.on{background:#2a2a35;border-color:var(--glow)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* ladder */
+.ladder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:stretch}
+.swatch{border-radius:14px;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;position:relative;overflow:hidden;transition:background .25s}
+.swatch .big{font-size:clamp(30px,4vw,44px);font-weight:700;line-height:1.05;text-shadow:0 1px 12px #0009}
+.swatch .sm{font-size:14px;text-shadow:0 1px 8px #000c}
+.zones{position:relative;height:56px;border-radius:10px;overflow:hidden;display:flex;margin:14px 0 6px}
+.zones div{display:flex;align-items:center;justify-content:center;font-size:12px;color:#000c;font-weight:600;white-space:nowrap;overflow:hidden}
+.marker{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;box-shadow:0 0 10px #fff;pointer-events:none}
+input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat div{background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:20px;font-family:"IBM Plex Mono",monospace;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat span{font-size:13px;color:var(--dim)}
+/* piano */
+.pianowrap{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:center}
+.kb{position:relative;height:190px;user-select:none;touch-action:none}
+.key{position:absolute;top:0;border-radius:0 0 8px 8px;display:flex;align-items:flex-end;justify-content:center;font-size:12px;padding-bottom:8px;transition:filter .08s, box-shadow .08s}
+.key.w{height:190px;z-index:1;border:1px solid #0b0b0e;color:#000a}
+.key.b{height:118px;z-index:2;border:1px solid #000;color:#fffc}
+.key.down{filter:brightness(1.35) saturate(1.2);box-shadow:0 0 28px currentColor}
+.light{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;padding:16px;transition:background .15s, box-shadow .15s;border:1px solid var(--line)}
+/* lissajous */
+.lisswrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px}
+.fig{position:relative;min-height:340px;background:#060608;border-radius:14px;border:1px solid var(--line)}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.note{font-size:13px;color:var(--dim)}
+/* geometry */
+.geo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.geo .fig{min-height:380px;cursor:pointer}
+#helix{cursor:grab;touch-action:none}
+.shape{font-size:22px;font-weight:700;margin:4px 0 0}
+@media(max-width:760px){.geo{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:8px}
+.shp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px}
+.shp select{font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.strip{position:relative;height:84px;border-radius:12px;overflow:hidden;cursor:crosshair;touch-action:none;margin:10px 0}
+.strip .nm{position:absolute;bottom:4px;transform:translateX(-50%);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;font-weight:700;pointer-events:none;z-index:2}
+.strip .sel{position:absolute;top:0;bottom:0;border:2px solid #fff;border-radius:6px;pointer-events:none;box-shadow:0 0 0 999px #0009}
+.vo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.vo2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.vo2{grid-template-columns:minmax(0,1fr)}}
+.meter{height:12px;border-radius:6px;background:#1d1d24;overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;background:linear-gradient(90deg,#7be07b,#ffcf3f,#ff5a4f);transition:width .3s}
+@media(max-width:760px){.vo{grid-template-columns:minmax(0,1fr)}}
+.song{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px}
+.drop{border:1px dashed #44444f;border-radius:12px;padding:12px;text-align:center;color:var(--dim);font-size:14px}
+.drop.over{border-color:var(--glow);color:var(--ink)}
+@media(max-width:860px){.song{grid-template-columns:minmax(0,1fr)}}
+.sigils{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.sig{background:#060608;border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;text-align:center;font-size:13px;color:var(--dim)}
+.sig.on{border-color:var(--glow);color:var(--ink)}.sig canvas{width:100%;aspect-ratio:1;display:block}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:#0b0b0ee6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);max-width:none}
+.tabs button{flex:none;font-size:14px;min-height:40px}.tabs button b{color:var(--glow);font-weight:600;margin-right:6px}
+.intro{padding-bottom:0}.intro h1{font-size:clamp(30px,4.4vw,46px)}.intro .lead{font-size:17px;color:#c9c7d3;max-width:70ch}
+.kicker{margin:0 0 6px;color:var(--glow);font-size:14px}
+[data-chap]{display:none}[data-chap].show{display:block}
+.chnav{display:flex;justify-content:space-between;gap:10px}
+.fbar{display:none;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:#0e0e12}
+.fbar.show{display:flex}.fbar .lbl{color:var(--dim);font-size:14px}
+.chip{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:2px solid transparent;font-size:10px;font-weight:700;color:#000b}
+.chip.off{opacity:.18;filter:grayscale(.6)}.chip:focus-visible{outline:2px solid #fff}
+.fbar input[type=range]{width:120px;height:36px}
+.kb.wide .key.b span{display:none}.kb.wide .key.w span{font-size:9px}
+#start{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:9}
+#start button{font-size:18px;padding:0 26px;min-height:56px;border-color:var(--glow)}
+@media(max-width:600px){.stat b{font-size:15px}.key.b span{display:none}.kb{height:160px}.key.w{height:160px}.key.b{height:100px}}
+@media(max-width:760px){.ladder,.pianowrap,.lisswrap{grid-template-columns:minmax(0,1fr)}.light{max-width:220px;margin:0 auto;width:100%}.zones div{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="start"><button id="go">▶ Pornește sunetul</button></div>
+
+<header class="band" style="padding-bottom:0"><h1 style="margin:0">There's music in your eyes</h1><p class="lead" style="margin:6px 0 0">Ce se întâmplă dacă tratăm sunetul ca pe lumină: culori, forme și timp, în șase pași. La final, fiecare melodie devine un cerc colorat care seamănă cu irisul unui ochi.</p></header>
+<nav class="tabs" id="tabs"></nav>
+<div class="fbar" id="fbar">
+  <span class="lbl">Izolează culorile:</span><span class="row" id="chips" style="gap:4px"></span>
+  <button id="fAll">toate</button><button id="fWarm">calde</button><button id="fCool">reci</button><button id="fInv">inversează</button>
+  <span class="lbl">frecvențe:</span><input id="fLo" type="range" min="24" max="108" value="24" aria-label="nota cea mai joasă"><input id="fHi" type="range" min="24" max="108" value="108" aria-label="nota cea mai înaltă"><span class="lbl mono" id="fLbl"></span>
+  <span class="lbl" id="fSig" style="margin-left:auto">sigilii: <button id="sigStyle">iris</button> gradient <input id="fBlur" type="range" min="0" max="40" value="14" aria-label="cât de mult se amestecă culorile vecine"></span>
+</div>
+<section class="band intro" data-chap="1"><p class="kicker">Capitolul 1</p><h1>Sunetul și lumina sunt amândouă unde</h1><p class="lead">Un sunet e aer care vibrează, iar lumina e un câmp electromagnetic care vibrează. Ce le deosebește e frecvența: un La vibrează de 440 de ori pe secundă, lumina portocalie de vreo 480.000 de miliarde de ori. Dacă ambele sunt unde, putem traduce una în cealaltă? Pornim de la ideea „pitch is rhythm”: dublezi frecvența și urci o octavă. Urci destul și ajungi de la ritm la notă, apoi la culoare.</p></section>
+<section class="band" data-chap="1">
+  <h2>Scara octavelor</h2>
+  <p class="lead">Dublezi frecvența și urci o octavă. De la un puls de ritm ajungi, după vreo 10 octave, la o notă, iar cu încă ~40 de octave ajungi la lumină. Lumina vizibilă încape într-o singură octavă, așa că fiecare notă are o culoare a ei.</p>
+  <div class="ladder">
+    <div class="card">
+      <div class="row">
+        <button id="down">÷2  o octavă în jos</button>
+        <button id="up">×2  o octavă în sus</button>
+        <button id="snd" class="on">Sunet: pornit</button>
+      </div>
+      <div class="zones" id="zones"><span class="marker" id="mark"></span></div>
+      <input id="slider" type="range" min="-1.2" max="50" step="0.001" value="-1.2" aria-label="frecvența, pe scară de octave">
+      <div class="stat">
+        <div><b id="fHz">–</b><span>frecvența</span></div>
+        <div><b id="oct">–</b><span>octave</span></div>
+        <div><b id="nn">–</b><span>nota</span></div>
+      </div>
+      <p class="note">Sub ~20 Hz auzi un ritm, între 20 Hz și 20 kHz o notă. Mai sus nu mai e sunet, dar frecvența continuă. Acolo auzi aceeași notă, adusă înapoi în registrul audibil.</p>
+    </div>
+    <div class="swatch" id="sw"><div class="sm" id="zoneName">ritm</div><div class="big" id="swBig">La</div><div class="sm mono" id="swSub">–</div></div>
+  </div>
+</section>
+
+<section class="band intro" data-chap="2"><p class="kicker">Capitolul 2</p><h1>Culori și forme</h1><p class="lead">Dacă fiecare notă are o culoare, un acord are un amestec de culori. Iar dacă așezăm notele pe un cerc, un acord devine o formă. Două note cântate împreună desenează o figură (Lissajous), iar figura arată dacă intervalul e „curat” sau bate. Apoi întoarcem direcția: în loc să privim muzica, cântăm cu forme și cu palete de culori.</p></section>
+<section class="band" data-chap="2">
+  <h2>Pianul curcubeu</h2>
+  <p class="lead">Fiecare clapă are culoarea notei ei urcate până în lumina vizibilă. Ține apăsat un acord și vezi lumina pe care o fac notele amestecate. Merge cu mouse-ul, touch-ul, tastatura (Z S X D C V G B H N J M și Q 2 W 3 E R 5 T 6 Y 7 U) sau un controller MIDI.</p>
+  <div class="pianowrap">
+    <div class="card"><div class="row" style="margin-bottom:10px"><span class="note">claviatură:</span><select id="kbSize" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px">
+      <option value="2">2 octave · Do3–Do5 (25 de clape)</option><option value="3">3 octave · Do3–Do6 (37 de clape)</option><option value="4">4 octave · Do2–Do6 (49 de clape)</option><option value="5">5 octave · Do2–Do7 (61 de clape)</option><option value="7">7 octave · Do1–Do8 (85 de clape)</option></select></div>
+    <div style="overflow-x:auto"><div class="kb" id="kb"></div></div>
+      <div class="row" style="margin-top:12px">
+        <button data-ch="0,4,7">Do major</button><button data-ch="0,3,7">Do minor</button>
+        <button data-ch="0,4,7,11">Do maj7</button><button data-ch="0,2,4,7,9">pentatonică</button>
+        <button data-ch="0,1,2">cluster</button><button id="midiBtn">MIDI</button>
+      </div>
+      <p class="note" id="midiSt">Lungimile de undă sunt calculate (nota × 2ⁿ, c = 3·10⁸ m/s). Culorile de pe ecran sunt o aproximare a spectrului.</p>
+    </div>
+    <div class="light" id="light">ține apăsate câteva clape</div>
+  </div>
+</section>
+
+<section class="band" data-chap="2">
+  <h2>Forma unui interval</h2>
+  <p class="lead">Două note desenează împreună o figură: prima mișcă punctul stânga-dreapta, a doua sus-jos. La rapoarte simple (cvinta, 3:2) figura stă pe loc. Pianul obișnuit e acordat temperat, nu „curat”, așa că figura se rotește încet. Rotația pe care o vezi e chiar bătaia pe care o auzi.</p>
+  <div class="lisswrap">
+    <div class="fig"><canvas id="lis"></canvas></div>
+    <div class="card">
+      <div class="row" id="ints"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="tun">Acordaj: temperat</button>
+        <button id="lsnd">Ascultă</button>
+      </div>
+      <p class="note" id="lisInfo">–</p>
+      <p class="note">Dacă ții două clape pe pianul de mai sus, figura le urmărește.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band intro" data-chap="3"><p class="kicker">Capitolul 3</p><h1>În 3D</h1><p class="lead">Cercul are o problemă: nu vede octavele. Do3 și Do5 cad în același punct, la fel cum ochiul nu vede octave de lumină. Dacă ridicăm cercul într-o spirală, o tură pe octavă, apare a treia dimensiune: înălțimea. Un cluster strâns și un acord deschis au aceeași culoare, dar pe spirală arată, și sună, complet diferit.</p></section>
+<section class="band" data-chap="3">
+  <h2>Geometria armoniei</h2>
+  <p class="lead">Pune cele 12 note pe un cerc și orice acord devine o formă. Formele nu se schimbă când muți acordul: Do major și Sol major sunt același triunghi, doar rotit. Treci la cercul cvintelor și o gamă majoră devine un arc compact de 7 puncte vecine, iar pentatonica unul de 5. În dreapta, aceleași note pe o spirală 3D: o tură completă e o octavă. Trage cu mouse-ul de spirală ca s-o rotești.</p>
+  <div class="row" style="margin-bottom:12px">
+    <button id="ord">Ordine: cromatică</button>
+    <span class="note">formă:</span>
+    <span class="row" id="shapes"></span>
+  </div>
+  <p class="note" style="margin:0 0 12px">Apasă pe o notă din cerc ca să cânți forma aleasă pornind de la ea, sau cântă direct pe pian, tastatură ori MIDI.</p>
+  <div class="geo">
+    <div><div class="fig"><canvas id="circ"></canvas></div><p class="shape" id="shapeName">–</p></div>
+    <div><div class="fig"><canvas id="helix"></canvas></div><p class="note" id="helixInfo">o tură = o octavă · în sus = mai acut</p></div>
+  </div>
+</section>
+
+<section class="band" data-chap="2">
+  <h2>Cântă cu forme</h2>
+  <p class="lead">O cutie muzicală geometrică. Fiecare formă stă pe cercul notelor, iar vârfurile ei sunt note. La fiecare bătaie forma se rotește cu un pas și cântă ce atinge. Pe cercul cvintelor, un triunghi major care se rotește parcurge progresia Do, Sol, Re, La... Apasă pe o notă din cerc ca să adaugi sau să scoți un vârf din forma selectată.</p>
+  <div class="geo">
+    <div class="fig"><canvas id="box"></canvas></div>
+    <div class="ctl">
+      <div class="row"><button id="boxPlay">▶ Pornește roata</button><button id="ord2">Ordine: cromatică</button>
+        <label class="note">tempo <input id="tempo" type="range" min="50" max="180" value="96" style="width:120px;height:44px;vertical-align:middle"></label></div>
+      <div id="shpList" class="ctl"></div>
+      <div class="row"><button id="addShp">+ formă</button><button id="clrShp">golește</button></div>
+      <p class="note">Cu pasul 0 forma stă pe loc și repetă același acord. Cu pas pozitiv se rotește în sensul acelor de ceasornic, cu pas negativ invers.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" data-chap="2">
+  <h2>Cântă cu culori</h2>
+  <p class="lead">Alege o paletă și ascultă doar notele care au culorile ei. Pentru că, în lumină, culoarea crește odată cu frecvența, o paletă de culori vecine înseamnă note vecine. Așa că nuanțele calde sună ca un cluster tensionat. Paletele „frumoase” pentru ochi, cu culori depărtate, sună mai deschis. Trage cu degetul pe spectru ca să cânți direct cu culoarea.</p>
+  <div class="row" id="pals"></div>
+  <div class="strip" id="strip"></div>
+  <div class="row"><button id="genPlay">▶ Lasă paleta să cânte</button><span class="note" id="palNotes">–</span></div>
+  <div class="fig" style="margin-top:12px;min-height:260px"><canvas id="paint"></canvas></div>
+</section>
+
+<section class="band" data-chap="3">
+  <h2>Aceeași culoare, alt spațiu</h2>
+  <p class="lead">Culoarea unei note nu ține cont de octavă: Do3 și Do5 au aceeași culoare, la fel cum ochiul nu vede „octave” de lumină. Așa că un cluster strâns și un acord deschis, făcut din aceleași note, au exact aceeași culoare amestecată. Sună însă complet diferit. Ce se schimbă e spațiul: cât de apropiate sunt notele pe înălțime. Notele foarte apropiate se freacă între ele în ureche (asperitatea, „roughness”). Depărtează-le și frecarea dispare.</p>
+  <div class="row" id="voSets"></div>
+  <div class="row" style="margin:10px 0">
+    <label class="note" style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px">spațiere <input id="spread" type="range" min="0" max="3" step="1" value="0" style="flex:1;height:44px"></label>
+    <button id="voPlay">▶ Ascultă</button><button id="voAB">A/B: strâns ↔ deschis</button>
+  </div>
+  <div class="vo2">
+    <div class="vo" style="gap:12px"><div class="fig" style="min-height:360px"><canvas id="voice"></canvas></div><div class="fig" style="min-height:360px"><canvas id="voHelix" style="cursor:grab;touch-action:none"></canvas></div></div>
+    <div class="card">
+      <p class="note" style="margin:0">culoarea amestecată</p>
+      <div style="display:flex;gap:14px;align-items:center;margin:8px 0 16px"><div id="voSw" style="width:72px;height:72px;border-radius:50%;flex:none"></div><span id="voCol" class="mono note"></span></div>
+      <p class="note" style="margin:0">asperitate (frecarea dintre note)</p>
+      <div class="meter"><i id="voR" style="width:0"></i></div>
+      <p class="note mono" id="voRtxt">–</p>
+      <p class="note" id="voNotes">–</p>
+      <p class="note">Asperitatea e calculată după modelul Plomp–Levelt (în formularea lui Sethares), pe primele trei armonice ale fiecărei note.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band intro" data-chap="4"><p class="kicker">Capitolul 4</p><h1>O formă pentru fiecare piesă</h1><p class="lead">O piesă întreagă poate avea forma ei: o constelație desenată de melodie pe cerc și o „amprentă” făcută din cât timp a stat pe fiecare notă. Pe cercul cvintelor, amprenta arată tonalitatea. Limita e că amprenta e o medie: aceleași note, în altă ordine, ar da aceeași formă.</p></section>
+<section class="band" data-chap="4">
+  <h2>Piese în lumină</h2>
+  <p class="lead">O piesă întreagă, văzută ca lumină și formă. În dreapta, fiecare notă e o bandă în culoarea ei, iar fundalul ia culoarea amestecată a ce sună în acel moment. În stânga, melodia desenează o constelație pe cercul notelor. Dedesubt se adună „amprenta” piesei: cât timp a stat în fiecare notă. Pe cercul cvintelor, amprenta arată tonalitatea dintr-o privire.</p>
+  <div class="row" id="songs"></div>
+  <div class="row" style="margin:10px 0">
+    <button id="songPlay">▶ Cântă</button><button id="ord3">Ordine: cromatică</button>
+    <label class="drop" id="drop" style="flex:1;min-width:240px">sau trage aici un fișier MIDI (.mid), ori <u>alege-l</u><input id="midFile" type="file" accept=".mid,.midi,audio/midi" hidden></label>
+  </div>
+  <p class="note" id="songInfo">–</p>
+  <div class="song">
+    <div class="fig" style="min-height:380px"><canvas id="constel"></canvas></div>
+    <div class="fig" style="min-height:380px"><canvas id="ribbon"></canvas></div>
+  </div>
+</section>
+
+<section class="band intro" data-chap="5"><p class="kicker">Capitolul 5</p><h1>Forma + timpul</h1><p class="lead">Ca forma să fie cu adevărat a unei singure piese, timpul trebuie să fie o axă, nu o medie. În 3D, piesa devine o sculptură care curge prin timp. În 2D devine un sigiliu: timpul ocolește o dată cercul. Același set de note, în altă ordine sau în alt ritm, dă alt desen.</p></section>
+<section class="band" data-chap="5">
+  <h2>Forma în timp</h2>
+  <p class="lead">Amprenta din capitolul 4 pierde ordinea notelor. Aici timpul devine o axă. În sculptura 3D, fiecare notă e un segment care merge înainte în timp, la unghiul notei pe cerc, iar distanța față de centru arată cât de acută e. Liniile subțiri unesc notele melodiei, iar un disc colorat urmărește momentul care se aude. Trage de sculptură ca s-o rotești. Alege o piesă din sigiliile de dedesubt și apasă „Cântă”: sculptura și sigiliul se desenează în timp ce o asculți. Fiecare piesă devine un sigiliu: timpul merge o dată în jurul cercului, în sensul acelor de ceasornic, iar înălțimea notei e raza. Aceleași note în altă ordine sau în alt ritm dau alt desen.</p>
+  <div class="row" style="margin-bottom:10px"><button id="sPlay5">▶ Cântă</button><span class="note" id="sName5">–</span></div>
+  <div class="fig" style="min-height:440px"><canvas id="sculpt" style="cursor:grab;touch-action:none"></canvas></div>
+  <p class="note" id="sculptInfo">–</p>
+  <div class="sigils" id="sigils"></div>
+</section>
+<section class="band intro" data-chap="6"><p class="kicker">Capitolul 6</p><h1>Orice melodie</h1><p class="lead">Până acum am folosit note scrise. O înregistrare reală e doar o undă. Pagina o desface în frecvențe (o transformată Fourier, de vreo 20 de ori pe secundă), găsește notele care ies în evidență și le dă culorile lor. Rezultatul e o estimare: vocea, tobele și armonicele încurcă puțin detectarea. Dar forma ei e a piesei și numai a ei.</p></section>
+<section class="band" data-chap="6">
+  <div class="row">
+    <label class="drop" id="adrop" style="flex:1;min-width:240px">trage aici un fișier audio (mp3, wav, m4a…), ori <u>alege-l</u><input id="aFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden></label>
+    <button id="aPlay" disabled>▶ Ascultă cu forme</button>
+  </div>
+  <div class="meter" style="height:8px"><i id="aProg" style="width:0"></i></div>
+  <p class="note" id="aInfo">Analizează cel mult primele 5 minute. Fișierul rămâne în browserul tău. Un link de YouTube nu poate fi citit de aici, așa că folosește un fișier.</p>
+  <div class="fig" style="min-height:150px;margin-top:8px"><canvas id="chroma"></canvas></div>
+  <div class="geo" style="margin-top:16px">
+    <div class="fig" style="min-height:380px"><canvas id="aSigil"></canvas></div>
+    <div class="fig" style="min-height:380px"><canvas id="aSculpt" style="cursor:grab;touch-action:none"></canvas></div>
+  </div>
+  <p class="note">Sus: notele (cele 12 clase, Do jos, Si sus) în timp, cu luminozitatea după intensitate. Jos: sigiliul piesei și sculptura ei. Piesa analizată intră și în galeria de sigilii din capitolul 5.</p>
+</section>
+
+
+<div class="band chnav" id="chnav"></div>
+<script>
+{
+const NAMES=["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+const C=3e8, VIS_LO=395e12, VIS_HI=790e12;
+const $=id=>document.getElementById(id);
+
+/* ---------- colour of a frequency: up by octaves into the visible octave */
+function lightOf(f){const k=Math.ceil(Math.log2(VIS_LO/f));const fl=f*Math.pow(2,k);return{k,fl,nm:C/fl*1e9}}
+function wl2rgb(w){let r=0,g=0,b=0;
+  if(w<440){r=-(w-440)/60;b=1}else if(w<490){g=(w-440)/50;b=1}else if(w<510){g=1;b=-(w-510)/20}
+  else if(w<580){r=(w-510)/70;g=1}else if(w<645){r=1;g=-(w-645)/65}else{r=1}
+  let f=1;if(w<420)f=.3+.7*(w-380)/40;else if(w>700)f=.3+.7*(780-w)/80;
+  return[r,g,b].map(c=>Math.round(255*Math.pow(Math.max(0,c*f),.8)))}
+const css=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
+const midiHz=m=>440*Math.pow(2,(m-69)/12);
+function noteOf(f){const m=69+12*Math.log2(f/440);const r=Math.round(m);return{m:r,name:NAMES[((r%12)+12)%12],cents:Math.round((m-r)*100)}}
+function fmtHz(f){const u=[[1e12,"THz"],[1e9,"GHz"],[1e6,"MHz"],[1e3,"kHz"],[1,"Hz"]];for(const[v,s]of u)if(f>=v)return(f/v).toPrecision(3)+" "+s;return f.toPrecision(3)+" Hz"}
+
+/* ---------- audio */
+let ac=null,master=null;
+function audio(){if(ac)return;ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.7;
+  const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination)}
+let curCh=1;
+function stopAll(keep){
+  if(keep!=="ladder"&&ac){if(clickT){clearInterval(clickT);clickT=null}if(og)og.gain.setTargetAtTime(0,ac.currentTime,.05)}
+  if(keep!=="piano")[...held].forEach(pOff);
+  if(keep!=="liss"&&lisSnd){lisSnd=false;const b=$("lsnd");b.classList.remove("on");b.textContent="Ascultă";lisAudio()}
+  if(keep!=="box"&&boxOn){boxOn=false;clearTimeout(boxT);const b=$("boxPlay");b.classList.remove("on");b.textContent="▶ Pornește roata"}
+  if(keep!=="gen"&&genOn){genOn=false;clearTimeout(genT);const b=$("genPlay");b.classList.remove("on");b.textContent="▶ Lasă paleta să cânte"}
+  if(keep!=="song"&&sPlaying)stopSong()}
+$("go").onclick=()=>{audio();$("start").remove();ladderSound()};
+
+/* ---------- 1. the octave ladder */
+const ZONES=[["ritm",-1.2,4.32,"#6b5cff"],["notă",4.32,14.29,"#ff9a3c"],["ultrasunet",14.29,30,"#3fb5a8"],["radio · microunde · infraroșu",30,48.5,"#555566"],["lumină",48.5,49.5,"linear-gradient(90deg,#c00,#f80,#ff0,#0c0,#08f,#80f)"],["UV",49.5,50,"#b48cff"]];
+const zEl=$("zones"),span=50+1.2;
+for(const[n,a,b,c]of ZONES){const d=document.createElement("div");d.style.width=((b-a)/span*100)+"%";d.style.background=c;d.textContent=n;d.title=n;zEl.appendChild(d)}
+const A_RHYTHM=Math.log2(440)-10;   /* La, 10 octave sub 440: un puls la ~0,43 Hz */
+let lg=A_RHYTHM,sndOn=true,clickT=null,osc=null,og=null;
+$("slider").value=lg;
+function zoneOf(l){const f=Math.pow(2,l);if(f<20)return"ritm";if(f<20000)return"notă (sunet)";if(f<1e9)return"ultrasunet";if(f<VIS_LO)return"radio · microunde · infraroșu";if(f<VIS_HI)return"lumină vizibilă";return"ultraviolet"}
+function ladder(){
+  const f=Math.pow(2,lg),n=noteOf(f),L=lightOf(f),rgb=wl2rgb(L.nm);
+  $("fHz").textContent=fmtHz(f);$("oct").textContent=(lg-A_RHYTHM).toFixed(1);
+  $("nn").textContent=n.name+(n.cents?` ${n.cents>0?"+":""}${n.cents}¢`:"");
+  $("mark").style.left=((lg+1.2)/span*100)+"%";
+  const z=zoneOf(lg);$("zoneName").textContent=z;$("swBig").textContent=n.name;
+  const inVis=f>=VIS_LO&&f<VIS_HI;
+  $("swSub").textContent=inVis?`${Math.round(C/f*1e9)} nm: chiar lumină`:`culoarea ei: ${Math.round(L.nm)} nm (după încă ${L.k} octave)`;
+  $("sw").style.background=`radial-gradient(circle at 70% 30%,${css(rgb)},${css(rgb.map(v=>v*.35|0))})`;
+  ladderSound()}
+function ladderSound(){
+  if(!ac)return;if(curCh!==1){if(clickT){clearInterval(clickT);clickT=null}if(og)og.gain.setTargetAtTime(0,ac.currentTime,.05);return}const f=Math.pow(2,lg);
+  if(clickT){clearInterval(clickT);clickT=null}
+  if(!sndOn){if(og)og.gain.setTargetAtTime(0,ac.currentTime,.05);return}
+  if(f<20){if(og)og.gain.setTargetAtTime(0,ac.currentTime,.03);
+    const per=1000/f;const click=()=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1400;g.gain.setValueAtTime(.5,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.04);o.connect(g);g.connect(master);o.start();o.stop(ac.currentTime+.05)};
+    if(per>=40){click();clickT=setInterval(click,per)}return}
+  let fp=f;while(fp>2000)fp/=2;   /* deasupra auzului: aceeași notă, adusă înapoi */
+  if(!osc){osc=ac.createOscillator();osc.type="triangle";og=ac.createGain();og.gain.value=0;osc.connect(og);og.connect(master);osc.start()}
+  osc.frequency.setTargetAtTime(fp,ac.currentTime,.02);og.gain.setTargetAtTime(f<20000?.18:.1,ac.currentTime,.05)}
+$("slider").addEventListener("input",e=>{lg=tgt=+e.target.value;cancelAnimationFrame(anim);ladder()});
+let anim=null;
+function glide(to){cancelAnimationFrame(anim);const from=lg,t0=performance.now();const step=t=>{const p=Math.min(1,(t-t0)/450);lg=from+(to-from)*(1-Math.pow(1-p,3));$("slider").value=lg;ladder();if(p<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+let tgt=lg;
+$("up").onclick=()=>{tgt=Math.min(50,tgt+1);glide(tgt)};
+$("down").onclick=()=>{tgt=Math.max(-1.2,tgt-1);glide(tgt)};
+$("snd").onclick=e=>{sndOn=!sndOn;e.target.classList.toggle("on",sndOn);e.target.textContent="Sunet: "+(sndOn?"pornit":"oprit");ladderSound()};
+ladder();
+
+/* ---------- 2. the rainbow piano: Do3 .. Si4 */
+let LO=48,HI=71;const keys={},held=new Set(),voices={};
+function buildKb(){const kb=$("kb");[...held].forEach(pOff);kb.innerHTML="";for(const k in keys)delete keys[k];const isB=m=>[1,3,6,8,10].includes(m%12);let whites=0;for(let m=LO;m<=HI;m++)if(!isB(m))whites++;
+  const W=100/whites;let wi=0;
+  for(let m=LO;m<=HI;m++){const el=document.createElement("div"),b=isB(m),c=wl2rgb(lightOf(midiHz(m)).nm);
+    el.className="key "+(b?"b":"w");el.dataset.m=m;el.style.background=b?css(c.map(v=>v*.55|0)):css(c);el.style.color=css(c);
+    if(b){el.style.left=(wi*W-W*.32)+"%";el.style.width=(W*.64)+"%"}else{el.style.left=(wi*W)+"%";el.style.width=W+"%";wi++}
+    el.innerHTML=`<span style="color:${b?"#fffc":"#000b"}">${NAMES[m%12]}</span>`;kb.appendChild(el);keys[m]=el}}buildKb();
+function pOn(m){if(held.has(m)||!keys[m])return;held.add(m);keys[m].classList.add("down");
+  if(ac){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=midiHz(m);o.frequency.value=f;o2.frequency.value=f*2;
+    const g2=ac.createGain();g2.gain.value=.25;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(master);
+    g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.16,ac.currentTime+.01);g.gain.setTargetAtTime(.07,ac.currentTime+.01,.4);
+    o.start();o2.start();voices[m]={g,os:[o,o2]}}
+  mix()}
+function pOff(m){if(!held.has(m))return;held.delete(m);keys[m].classList.remove("down");const v=voices[m];
+  if(v){v.g.gain.setTargetAtTime(.0001,ac.currentTime,.08);v.os.forEach(o=>o.stop(ac.currentTime+.5));delete voices[m]}mix()}
+function mix(){const L=$("light");
+  if(!held.size){L.style.background="#0f0f13";L.style.boxShadow="none";L.style.color="var(--dim)";L.textContent="ține apăsate câteva clape";lisFromPiano();return}
+  let s=[0,0,0];const parts=[];
+  for(const m of [...held].sort((a,b)=>a-b)){const nm=lightOf(midiHz(m)).nm,c=wl2rgb(nm);s=s.map((v,i)=>v+c[i]);parts.push(`${NAMES[m%12]} ${Math.round(nm)} nm`)}
+  const mx=Math.max(...s,1),c=s.map(v=>Math.round(v/mx*255));
+  L.style.background=`radial-gradient(circle,${css(c)} 0%,${css(c.map(v=>v*.5|0))} 70%)`;L.style.boxShadow=`0 0 60px ${css(c)}`;
+  L.style.color=(c[0]*.3+c[1]*.59+c[2]*.11)>140?"#000":"#fff";L.textContent=parts.join(" · ");lisFromPiano()}
+const kb=$("kb"),ptr=new Map();
+const keyAt=(x,y)=>{const e=document.elementFromPoint(x,y);const k=e&&e.closest&&e.closest(".key");return k?+k.dataset.m:-1};
+kb.addEventListener("pointerdown",e=>{e.preventDefault();audio();kb.setPointerCapture(e.pointerId);const m=keyAt(e.clientX,e.clientY);ptr.set(e.pointerId,m);pOn(m)});
+kb.addEventListener("pointermove",e=>{if(!ptr.has(e.pointerId))return;const m=keyAt(e.clientX,e.clientY),o=ptr.get(e.pointerId);if(m!==o){pOff(o);pOn(m);ptr.set(e.pointerId,m)}});
+for(const t of["pointerup","pointercancel"])kb.addEventListener(t,e=>{if(ptr.has(e.pointerId)){pOff(ptr.get(e.pointerId));ptr.delete(e.pointerId)}});
+const KM={};"zsxdcvgbhnjm".split("").forEach((c,i)=>KM[c]=48+i);"q2w3er5t6y7u".split("").forEach((c,i)=>KM[c]=60+i);
+/* more octaves, for a bigger controller: the range follows the choice, the computer keys stay on Do3 */
+const KBR={2:[48,72],3:[48,84],4:[36,84],5:[36,96],7:[24,108]};
+$("kbSize").addEventListener("change",e=>{[LO,HI]=KBR[e.target.value];$("kb").style.minWidth=(e.target.value>3?Math.round((HI-LO)*14):0)+"px";$("kb").classList.toggle("wide",e.target.value>3);buildKb();mix()});
+LO=48;HI=72;buildKb();
+
+addEventListener("keydown",e=>{if(e.repeat||e.metaKey||e.ctrlKey)return;const m=KM[e.key.toLowerCase()];if(m!==undefined){audio();pOn(m)}});
+addEventListener("keyup",e=>{const m=KM[e.key.toLowerCase()];if(m!==undefined)pOff(m)});
+addEventListener("blur",()=>[...held].forEach(pOff));
+document.querySelectorAll("[data-ch]").forEach(b=>b.addEventListener("click",()=>{audio();[...held].forEach(pOff);
+  const ns=b.dataset.ch.split(",").map(n=>60+ +n);ns.forEach(pOn);setTimeout(()=>ns.forEach(pOff),1600)}));
+$("midiBtn").onclick=async()=>{const st=$("midiSt");try{if(!navigator.requestMIDIAccess)throw new Error("browserul nu are Web MIDI (merge în Chrome)");
+  const a=await navigator.requestMIDIAccess();const hook=()=>{const n=[];a.inputs.forEach(i=>{n.push(i.name);i.onmidimessage=ev=>{const[s,d,v]=ev.data,t=s&240;
+    let m=d;while(m<LO)m+=12;while(m>HI)m-=12;if(t===144&&v>0){audio();pOn(m)}else if(t===128||t===144)pOff(m)}});st.textContent="MIDI: "+(n.join(", ")||"niciun controller")};hook();a.onstatechange=hook}
+  catch(err){st.textContent="MIDI: "+err.message}};
+
+/* ---------- 3. Lissajous */
+const INT=[["unison",0,[1,1]],["semiton",1,[16,15]],["terță mică",3,[6,5]],["terță mare",4,[5,4]],["cvartă",5,[4,3]],["triton",6,[45,32]],["cvintă",7,[3,2]],["sextă mare",9,[5,3]],["octavă",12,[2,1]]];
+let iSel=6,just=false,lisSnd=false,lisBase=57,lisFromKeys=null,lo1=null,lo2=null,lg2=null;
+const iRow=$("ints");INT.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{iSel=i;lisFromKeys=null;markInts();lisAudio()};iRow.appendChild(b)});
+function markInts(){[...iRow.children].forEach((b,i)=>b.classList.toggle("on",i===iSel&&!lisFromKeys))}
+markInts();
+function lisPair(){let base=lisBase,semi=INT[iSel][1],ratio=INT[iSel][2];
+  if(lisFromKeys){[base,semi]=lisFromKeys;const s=semi%12,o=Math.floor(semi/12);const r=(INT.find(x=>x[1]===s)||[0,s,[Math.pow(2,s/12)*1000|0,1000]])[2];ratio=[r[0]*Math.pow(2,o),r[1]]}
+  const f1=midiHz(base),f2=just?f1*ratio[0]/ratio[1]:f1*Math.pow(2,semi/12);return{f1,f2,ratio,base,semi}}
+function lisFromPiano(){const h=[...held].sort((a,b)=>a-b);if(h.length>=2){lisFromKeys=[h[0],h[1]-h[0]]}else lisFromKeys=null;markInts();lisAudio()}
+$("tun").onclick=e=>{just=!just;e.target.textContent="Acordaj: "+(just?"curat (just)":"temperat");lisAudio()};
+$("lsnd").onclick=e=>{audio();if(!lisSnd)stopAll("liss");lisSnd=!lisSnd;e.target.classList.toggle("on",lisSnd);e.target.textContent=lisSnd?"Oprește":"Ascultă";lisAudio()};
+function lisAudio(){if(!ac)return;const{f1,f2}=lisPair();
+  if(!lo1){lo1=ac.createOscillator();lo2=ac.createOscillator();lg2=ac.createGain();lg2.gain.value=0;lo1.connect(lg2);lo2.connect(lg2);lg2.connect(master);lo1.start();lo2.start()}
+  lo1.frequency.setTargetAtTime(f1,ac.currentTime,.01);lo2.frequency.setTargetAtTime(f2,ac.currentTime,.01);
+  lg2.gain.setTargetAtTime(lisSnd&&!lisFromKeys?.12:0,ac.currentTime,.05)}
+const cv=$("lis"),cx=cv.getContext("2d");
+function draw(){
+  const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(!W){requestAnimationFrame(draw);return}if(cv.width!==W*d||cv.height!==H*d){cv.width=W*d;cv.height=H*d}
+  cx.setTransform(d,0,0,d,0,0);cx.fillStyle="rgba(6,6,8,.35)";cx.fillRect(0,0,W,H);
+  const{f1,f2,ratio,base,semi}=lisPair(),g=f1/ratio[1],T=1/g,t0=(ac?ac.currentTime:performance.now()/1000);
+  const c1=wl2rgb(lightOf(f1).nm),c2=wl2rgb(lightOf(f2).nm),c=c1.map((v,i)=>Math.min(255,(v+c2[i])*.75|0));
+  const R=Math.min(W,H)*.42,N=1800;cx.beginPath();
+  for(let i=0;i<=N;i++){const t=t0+T*i/N,x=W/2+R*Math.sin(2*Math.PI*f1*t),y=H/2-R*Math.sin(2*Math.PI*f2*t);i?cx.lineTo(x,y):cx.moveTo(x,y)}
+  cx.strokeStyle=css(c);cx.lineWidth=1.6;cx.shadowColor=css(c);cx.shadowBlur=12;cx.stroke();cx.shadowBlur=0;
+  const beat=Math.abs(f2-f1*ratio[0]/ratio[1]);
+  $("lisInfo").textContent=`${NAMES[base%12]} ${f1.toFixed(1)} Hz + ${NAMES[(base+semi)%12]} ${f2.toFixed(2)} Hz · raport curat ${ratio[0]}:${ratio[1]} · `+
+    (beat<.005?"figura stă pe loc":`se rotește o dată la ${(1/beat).toFixed(1)} s`);
+  requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+
+/* ---------- 4. geometry: the circle (chromatic <-> fifths) and the pitch helix */
+const SHAPES=[["major",[0,4,7]],["minor",[0,3,7]],["micșorat",[0,3,6]],["mărit",[0,4,8]],["maj7",[0,4,7,11]],["7",[0,4,7,10]],["gama majoră",[0,2,4,5,7,9,11]],["pentatonică",[0,2,4,7,9]],["tonuri întregi",[0,2,4,6,8,10]]];
+let shSel=0,fifths=false,morph=0,lastSet=[0,4,7],lastRoot=0;
+const shRow=$("shapes");SHAPES.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{shSel=i;markSh();playShape(lastRoot)};shRow.appendChild(b)});
+function markSh(){[...shRow.children].forEach((b,i)=>b.classList.toggle("on",i===shSel))}markSh();
+const pcCol=pc=>wl2rgb(lightOf(midiHz(60+pc)).nm);
+function playShape(root){audio();lastRoot=root;[...held].forEach(pOff);const ns=SHAPES[shSel][1].map(i=>60+root+i).filter(m=>m<=HI);
+  ns.forEach(pOn);setTimeout(()=>ns.forEach(pOff),1300)}
+let lastMs=[60,64,67];
+function curSet(){if(held.size){const pcs=[...new Set([...held].map(m=>m%12))];lastSet=pcs;lastMs=[...held];return{pcs,ms:[...held]}}return{pcs:lastSet,ms:lastMs}}
+function nameOf(pcs){if(!pcs.length)return"–";const set=new Set(pcs);
+  for(const[n,iv]of SHAPES)if(iv.length===set.size)for(let r=0;r<12;r++)if(iv.every(i=>set.has((r+i)%12)))return`${NAMES[r]} ${n}`;
+  return pcs.map(p=>NAMES[p]).join(" ")}
+const ang=(pc,t)=>{const a0=pc/12*2*Math.PI,a1=(pc*7%12)/12*2*Math.PI;let d=a1-a0;d=Math.atan2(Math.sin(d),Math.cos(d));return a0+d*t-Math.PI/2};
+const ccv=$("circ"),cc=ccv.getContext("2d");let circPts=[];
+ccv.addEventListener("click",e=>{const r=ccv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=1e9;
+  circPts.forEach(([px,py],pc)=>{const d=(px-x)**2+(py-y)**2;if(d<bd){bd=d;best=pc}});if(bd<40*40)playShape(best)});
+function fit(c){const W=c.clientWidth,H=c.clientHeight,d=devicePixelRatio||1;if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);return[W,H,x]}
+/* fill a polygon with each corner's colour, glowing in from that corner and blending (additively) in the middle */
+function fillBlend(x,pts,alpha){if(pts.length<2)return;x.save();x.beginPath();pts.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));x.closePath();x.clip();
+  x.globalCompositeOperation="lighter";let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;pts.forEach(([px,py])=>{x0=Math.min(x0,px);y0=Math.min(y0,py);x1=Math.max(x1,px);y1=Math.max(y1,py)});
+  const span=Math.max(x1-x0,y1-y0,20);
+  pts.forEach(([px,py,c])=>{const g=x.createRadialGradient(px,py,0,px,py,span*.85);g.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},${alpha})`);g.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);
+    x.fillStyle=g;x.fillRect(x0-2,y0-2,x1-x0+4,y1-y0+4)});x.restore()}
+function drawCircle(){
+  morph+=((fifths?1:0)-morph)*.12;const[W,H,x]=fit(ccv);if(!W)return;x.clearRect(0,0,W,H);
+  const R=Math.min(W,H)*.36,cxp=W/2,cyp=H/2;circPts=[];
+  for(let pc=0;pc<12;pc++){const a=ang(pc,morph);circPts[pc]=[cxp+R*Math.cos(a),cyp+R*Math.sin(a)]}
+  x.strokeStyle="#26262e";x.lineWidth=1;x.beginPath();x.arc(cxp,cyp,R,0,7);x.stroke();
+  const{pcs}=curSet(),on=new Set(pcs);
+  if(pcs.length>1){const ord=[...pcs].sort((a,b)=>((ang(a,morph)+7.85)%6.283)-((ang(b,morph)+7.85)%6.283));
+    let s=[0,0,0];pcs.forEach(p=>{const c=pcCol(p);s=s.map((v,i)=>v+c[i])});const mx=Math.max(...s,1),c=s.map(v=>v/mx*255|0);
+    x.beginPath();ord.forEach((p,i)=>{const[px,py]=circPts[p];i?x.lineTo(px,py):x.moveTo(px,py)});x.closePath();
+    fillBlend(x,ord.map(p=>[...circPts[p],pcCol(p)]),held.size?.7:.45);x.strokeStyle=css(c);x.lineWidth=2.5;x.shadowColor=css(c);x.shadowBlur=held.size?18:0;x.stroke();x.shadowBlur=0}
+  for(let pc=0;pc<12;pc++){const[px,py]=circPts[pc],c=pcCol(pc),o=on.has(pc),r=o?15:10;
+    x.beginPath();x.arc(px,py,r,0,7);x.fillStyle=o?css(c):css(c.map(v=>v*.35|0));x.fill();
+    if(o&&held.size){x.shadowColor=css(c);x.shadowBlur=20;x.fill();x.shadowBlur=0}
+    const a=Math.atan2(py-cyp,px-cxp);x.fillStyle=o?"#fff":"#8d8b99";x.font="600 13px Space Grotesk, sans-serif";x.textAlign="center";x.textBaseline="middle";
+    x.fillText(NAMES[pc],cxp+(R+30)*Math.cos(a),cyp+(R+30)*Math.sin(a))}
+  $("shapeName").textContent=nameOf(pcs)}
+/* the helix: angle = the note on the circle, height = pitch; drag to turn */
+const hcv=$("helix");let yaw=.6,pitch=.35,drag=null,auto=true;
+function spin(cv){
+cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,yaw,pitch];auto=false;cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+cv.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*.01;pitch=Math.max(-1.2,Math.min(1.2,drag[3]+(e.clientY-drag[1])*.01))});
+for(const t of["pointerup","pointercancel"])cv.addEventListener(t,()=>{drag=null;cv.style.cursor="grab"})}
+spin(hcv);
+function drawHelix(cv,src,info){
+  cv=cv||hcv;const[W,H,x]=fit(cv);if(!W)return;x.clearRect(0,0,W,H);
+  const S=Math.min(W,H),R=S*.28,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),fif=morph>.5&&info!==false;   /* (the voicing view: always by pitch, it is about octaves) */
+  const proj=(a,h)=>{const px=R*Math.cos(a),pz=R*Math.sin(a),py=-h;const x1=px*cy-pz*sy,z1=px*sy+pz*cy,y2=py*cp-z1*sp,z2=py*sp+z1*cp,f=S*1.6/(S*1.6+z2);return[W/2+x1*f,H/2+y2*f,z2,f]};
+  /* chromatic: every key, a turn per octave. fifths: the spiral of fifths, a step of 30 degrees per fifth (Chew's spiral array) */
+  const{pcs,ms:hm}=src||curSet(),hs=new Set(hm||[]),hpc=new Set(pcs);const nodes=[];
+  if(!fif){const hstep=S*.6/Math.max(36,HI-LO+24);for(let m=LO-12;m<=HI+12;m++)nodes.push({pc:m%12,lab:NAMES[m%12]+(Math.floor(m/12)-1),on:hm?hs.has(m):false,p:proj(ang(m%12,0),(m-60)*hstep)})}
+  else{const hstep=S*.6/48;for(let n=-18;n<30;n++){const pc=((n*7)%12+12)%12;nodes.push({pc,lab:NAMES[pc],on:hpc.has(pc)&&n>=-1&&n<11,p:proj(n*Math.PI/6-Math.PI/2,(n-6)*hstep)})}}
+  x.lineWidth=1;x.strokeStyle="#33333d";x.beginPath();nodes.forEach((d,i)=>{if(!i)return;const[a,b]=nodes[i-1].p,[c,e]=d.p;x.moveTo(a,b);x.lineTo(c,e)});x.stroke();
+  const on=nodes.filter(d=>d.on);
+  if(on.length>1){x.beginPath();on.forEach((d,i)=>i?x.lineTo(d.p[0],d.p[1]):x.moveTo(d.p[0],d.p[1]));x.closePath();fillBlend(x,on.map(d=>[d.p[0],d.p[1],pcCol(d.pc)]),.55);x.strokeStyle="#fff8";x.lineWidth=2;x.stroke()}
+  [...nodes].sort((a,b)=>b.p[2]-a.p[2]).forEach(d=>{const[px,py,z,f]=d.p,c=pcCol(d.pc),r=(d.on?9:3.2)*f;
+    x.beginPath();x.arc(px,py,r,0,7);x.fillStyle=d.on?css(c):css(c.map(v=>v*(.35+.4*(1-z/R)/2)|0));
+    if(d.on){x.shadowColor=css(c);x.shadowBlur=24}x.fill();x.shadowBlur=0;
+    if(d.on){x.fillStyle="#fff";x.font="600 12px Space Grotesk, sans-serif";x.textAlign="left";x.fillText(d.lab,px+r+4,py+4)}});
+  if(info!==false)$("helixInfo").textContent=fif?"spirala cvintelor: fiecare pas e o cvintă (30°), o tură = 12 cvinte · o gamă = un arc continuu":"o tură = o octavă · în sus = mai acut";
+}
+(function geoLoop(){if(auto)yaw+=.004;drawCircle();drawHelix();requestAnimationFrame(geoLoop)})();
+
+/* ---------- 5. voices that do not touch the piano */
+function blip(m,dur,vel,type){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),f=midiHz(m);
+  o.type=type||"triangle";o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vel,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)}
+function setOrder(f){fifths=f;const l="Ordine: "+(f?"cercul cvintelor":"cromatică");$("ord").textContent=l;$("ord2").textContent=l}
+$("ord").onclick=()=>setOrder(!fifths);$("ord2").onclick=()=>setOrder(!fifths);
+
+/* ---------- 6. the music box: shapes turning on the circle of notes */
+const TYPES={"triunghi major":[0,4,7],"triunghi minor":[0,3,7],"pătrat (micșorat 7)":[0,3,6,9],"pentagon (pentatonic)":[0,2,4,7,9],"hexagon (tonuri întregi)":[0,2,4,6,8,10],"o linie (cvinta)":[0,7],"un punct":[0]};
+let shapes=[],selShp=0,boxOn=false,boxBeat=0,boxT=null,boxLast=0;
+function addShape(type,root,step,oct,mode){shapes.push({type,pcs:TYPES[type].map(i=>(i+root)%12),step,oct,mode,rot:0,vis:0,flash:0});selShp=shapes.length-1;renderShp()}
+function renderShp(){const L=$("shpList");L.innerHTML="";
+  shapes.forEach((sh,i)=>{const d=document.createElement("div");d.className="shp";d.style.borderColor=i===selShp?"var(--glow)":"";
+    const c=sh.pcs.length?pcCol(sh.pcs[0]):[90,90,90];
+    d.innerHTML=`<span class="dot" style="background:${css(c)}"></span>`;
+    const mk=(opts,val,on)=>{const sel=document.createElement("select");opts.forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;if(String(v)===String(val))o.selected=true;sel.appendChild(o)});sel.onchange=()=>on(sel.value);return sel};
+    d.appendChild(mk(Object.keys(TYPES).map(k=>[k,k]).concat(sh.type==="personalizată"?[["personalizată","personalizată"]]:[]),sh.type,v=>{if(TYPES[v]){const r=sh.pcs.length?sh.pcs[0]:0;sh.type=v;sh.pcs=TYPES[v].map(x=>(x+r)%12)}renderShp()}));
+    d.appendChild(mk([[-1,"pas −1"],[0,"pas 0"],[1,"pas +1"],[2,"pas +2"],[5,"pas +5"]],sh.step,v=>sh.step=+v));
+    d.appendChild(mk([[3,"oct. 3"],[4,"oct. 4"],[5,"oct. 5"]],sh.oct,v=>sh.oct=+v));
+    d.appendChild(mk([["arp","arpegiu"],["chord","acord"]],sh.mode,v=>sh.mode=v));
+    const x=document.createElement("button");x.textContent="✕";x.onclick=e=>{e.stopPropagation();shapes.splice(i,1);selShp=Math.max(0,Math.min(selShp,shapes.length-1));renderShp()};d.appendChild(x);
+    d.addEventListener("click",e=>{if(e.target.tagName!=="SELECT"&&e.target.tagName!=="BUTTON"){selShp=i;renderShp()}});L.appendChild(d)})}
+addShape("triunghi major",0,1,4,"arp");addShape("o linie (cvinta)",0,0,3,"chord");selShp=0;renderShp();setOrder(true);
+$("addShp").onclick=()=>addShape("pentagon (pentatonic)",0,-1,5,"arp");
+$("clrShp").onclick=()=>{shapes=[];renderShp()};
+/* a step = one place on the circle shown: on the fifths circle, a step is a fifth */
+const stepPc=(pc,n)=>fifths?((pc+7*n)%12+12)%12:((pc+n)%12+12)%12;
+function boxTick(){const bpm=+$("tempo").value,beat=60/bpm;boxBeat++;
+  shapes.forEach(sh=>{if(!sh.pcs.length)return;if(boxBeat>1&&sh.step){sh.pcs=sh.pcs.map(p=>stepPc(p,sh.step));sh.vis=sh.step}sh.flash=1;
+    const ord=[...sh.pcs].sort((a,b)=>a-b);
+    ord.forEach((p,k)=>{const m=12*(sh.oct+1)+p,dt=sh.mode==="arp"?k*beat/ord.length*1000:0;setTimeout(()=>blip(m,sh.mode==="arp"?beat*1.2:beat*1.8,sh.mode==="arp"?.14:.07,sh.oct===3?"sine":"triangle"),dt)})});
+  boxT=setTimeout(boxTick,beat*1000)}
+$("boxPlay").onclick=e=>{audio();if(!boxOn)stopAll("box");boxOn=!boxOn;e.target.textContent=boxOn?"■ Oprește":"▶ Pornește roata";e.target.classList.toggle("on",boxOn);clearTimeout(boxT);if(boxOn){boxBeat=0;boxTick()}};
+const bcv=$("box");let boxPts=[];
+bcv.addEventListener("click",e=>{const r=bcv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=1e9;
+  boxPts.forEach(([px,py],pc)=>{const d=(px-x)**2+(py-y)**2;if(d<bd){bd=d;best=pc}});if(bd>38*38)return;audio();blip(60+best,.6,.15);
+  if(!shapes.length)addShape("un punct",best,0,4,"arp");else{const sh=shapes[selShp],i=sh.pcs.indexOf(best);if(i>=0)sh.pcs.splice(i,1);else sh.pcs.push(best);sh.type="personalizată";renderShp()}});
+function drawBox(){const[W,H,x]=fit(bcv);if(!W)return;x.clearRect(0,0,W,H);const cxp=W/2,cyp=H/2,R0=Math.min(W,H)*.38;boxPts=[];
+  for(let pc=0;pc<12;pc++){const a=ang(pc,morph);boxPts[pc]=[cxp+R0*Math.cos(a),cyp+R0*Math.sin(a)]}
+  x.strokeStyle="#26262e";x.beginPath();x.arc(cxp,cyp,R0,0,7);x.stroke();
+  shapes.forEach((sh,i)=>{if(!sh.pcs.length)return;sh.flash*=.9;sh.vis*=.85;
+    const rot=-sh.vis*(Math.PI/6),R=R0*(.62+.19*(sh.oct-3)),nA=p=>((ang(p,morph)%6.2832)+6.2832)%6.2832,ord=[...sh.pcs].sort((a,b)=>nA(a)-nA(b));
+    let sum=[0,0,0];sh.pcs.forEach(p=>{const c=pcCol(p);sum=sum.map((v,k)=>v+c[k])});const mx=Math.max(...sum,1),c=sum.map(v=>v/mx*255|0);
+    const P=p=>{const a=ang(p,morph)+rot;return[cxp+R*Math.cos(a),cyp+R*Math.sin(a)]};
+    x.beginPath();ord.forEach((p,k)=>{const[px,py]=P(p);k?x.lineTo(px,py):x.moveTo(px,py)});if(ord.length>2)x.closePath();
+    if(ord.length>2)fillBlend(x,ord.map(p=>[...P(p),pcCol(p)]),.35+.4*sh.flash);
+    x.strokeStyle=css(c);x.lineWidth=i===selShp?3:2;x.shadowColor=css(c);x.shadowBlur=6+20*sh.flash;x.stroke();x.shadowBlur=0;
+    ord.forEach(p=>{const[px,py]=P(p);x.beginPath();x.arc(px,py,5+4*sh.flash,0,7);x.fillStyle=css(pcCol(p));x.fill()})});
+  for(let pc=0;pc<12;pc++){const[px,py]=boxPts[pc],a=Math.atan2(py-cyp,px-cxp);x.beginPath();x.arc(px,py,4,0,7);x.fillStyle=css(pcCol(pc).map(v=>v*.5|0));x.fill();
+    x.fillStyle="#8d8b99";x.font="600 12px Space Grotesk, sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(NAMES[pc],cxp+(R0+22)*Math.cos(a),cyp+(R0+22)*Math.sin(a))}}
+
+/* ---------- 7. playing with colours */
+const NM=pc=>lightOf(midiHz(60+pc)).nm;
+const PALS=[["calde (roșu → galben)",pc=>NM(pc)>=570],["reci (albastru → violet)",pc=>NM(pc)<500],["verzi",pc=>NM(pc)>=500&&NM(pc)<570],
+  ["RGB",pc=>[0,4,7].includes(pc)],["complementare (tritonuri)",pc=>[0,6,3,9].includes(pc)],["tot curcubeul",pc=>true]];
+let palSel=0,genOn=false,genT=null,genStep=0,genLast=60,blobs=[];
+const palRow=$("pals");PALS.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{palSel=i;markPal()};palRow.appendChild(b)});
+const strip=$("strip");strip.style.background="linear-gradient(90deg,"+Array.from({length:40},(_,i)=>css(wl2rgb(380+i*380/39))).join(",")+")";
+const nmX=nm=>(nm-380)/380*100;
+for(let pc=0;pc<12;pc++){const d=document.createElement("span");d.className="nm";d.style.left=nmX(NM(pc))+"%";d.textContent=NAMES[pc];strip.appendChild(d)}
+function palPcs(){return Array.from({length:12},(_,i)=>i).filter(PALS[palSel][1])}
+function markPal(){[...palRow.children].forEach((b,i)=>b.classList.toggle("on",i===palSel));
+  strip.querySelectorAll(".sel").forEach(e=>e.remove());const pcs=palPcs();
+  pcs.forEach(pc=>{const d=document.createElement("span");d.className="sel";const x=nmX(NM(pc));d.style.left=(x-2.2)+"%";d.style.width="4.4%";d.style.boxShadow="none";strip.appendChild(d)});
+  const span=pcs.length>1?Math.max(...pcs)-Math.min(...pcs):0;
+  $("palNotes").textContent=pcs.map(p=>`${NAMES[p]} (${Math.round(NM(p))} nm)`).join(" · ")}
+markPal();
+function colorNote(m,vel,dur){blip(m,dur||.9,vel||.14);const c=pcCol(m%12);blobs.push({x:Math.random(),y:1-(m-48)/36,r:0,c,life:1})}
+let stripPtr=null,stripLast=-1;
+function stripAt(e){const r=strip.getBoundingClientRect(),nm=380+(e.clientX-r.left)/r.width*380;let best=0,bd=1e9;
+  for(let pc=0;pc<12;pc++){const d=Math.abs(NM(pc)-nm);if(d<bd){bd=d;best=pc}}return best}
+strip.addEventListener("pointerdown",e=>{audio();strip.setPointerCapture(e.pointerId);stripPtr=e.pointerId;stripLast=stripAt(e);colorNote(60+stripLast)});
+strip.addEventListener("pointermove",e=>{if(e.pointerId!==stripPtr)return;const pc=stripAt(e);if(pc!==stripLast){stripLast=pc;colorNote(60+pc)}});
+for(const t of["pointerup","pointercancel"])strip.addEventListener(t,()=>stripPtr=null);
+function genTick(){const pcs=palPcs(),beat=60/+$("tempo").value;genStep++;
+  if(pcs.length){const pool=[];for(let o=4;o<=5;o++)pcs.forEach(p=>pool.push(12*(o+1)+p));pool.sort((a,b)=>a-b);
+    let i=pool.indexOf(genLast);if(i<0)i=pool.length>>1;i=Math.max(0,Math.min(pool.length-1,i+[-2,-1,-1,0,1,1,2][Math.random()*7|0]));genLast=pool[i];
+    if(Math.random()<.8)colorNote(genLast,.13,beat*1.4);
+    if(genStep%8===1)pcs.slice(0,3).forEach(p=>{blip(48+p,beat*7,.05,"sine")})}
+  genT=setTimeout(genTick,beat*500)}
+$("genPlay").onclick=e=>{audio();if(!genOn)stopAll("gen");genOn=!genOn;e.target.textContent=genOn?"■ Oprește":"▶ Lasă paleta să cânte";e.target.classList.toggle("on",genOn);clearTimeout(genT);if(genOn){genStep=0;genTick()}};
+const pcv=$("paint");
+function drawPaint(){const[W,H,x]=fit(pcv);if(!W)return;x.fillStyle="rgba(6,6,8,.06)";x.fillRect(0,0,W,H);
+  blobs=blobs.filter(b=>b.life>.02);blobs.forEach(b=>{b.r+=1.2;b.life*=.975;const g=x.createRadialGradient(b.x*W,b.y*H,0,b.x*W,b.y*H,b.r+8);
+    g.addColorStop(0,`rgba(${b.c[0]},${b.c[1]},${b.c[2]},${.5*b.life})`);g.addColorStop(1,`rgba(${b.c[0]},${b.c[1]},${b.c[2]},0)`);
+    x.fillStyle=g;x.beginPath();x.arc(b.x*W,b.y*H,b.r+8,0,7);x.fill()})}
+(function loop2(){drawBox();drawPaint();requestAnimationFrame(loop2)})();
+
+/* ---------- 8. same colour, different space: voicing vs roughness */
+const VSETS=[["Do Re Mi",[0,2,4]],["Do major",[0,4,7]],["culorile calde",[6,7,8,9,10]],["Do maj7",[0,4,7,11]],["pentatonica",[0,2,4,7,9]]];
+let vsSel=0,spread=0;
+const vRow=$("voSets");VSETS.forEach(([n],i)=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{vsSel=i;voUpd();voPlay()};vRow.appendChild(b)});
+function voicing(set,sp){const n=set.length,close=set.map(p=>60+p-(set.every(q=>q>=6)?12:0)).sort((a,b)=>a-b);
+  return close.map((m,i)=>m+12*Math.round(n>1?i*sp/(n-1):0)-12*Math.floor(sp/2))}
+function rough(ms){const P=[];ms.forEach(m=>{const f=midiHz(m);[1,.5,.33].forEach((a,k)=>P.push([f*(k+1),a]))});let r=0;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const[f1,a1]=P[i],[f2,a2]=P[j],fm=Math.min(f1,f2),df=Math.abs(f1-f2),sx=.24/(.021*fm+19);
+    r+=a1*a2*(Math.exp(-3.5*sx*df)-Math.exp(-5.75*sx*df))}return r}
+function voUpd(){[...vRow.children].forEach((b,i)=>b.classList.toggle("on",i===vsSel));spread=+$("spread").value;
+  const set=VSETS[vsSel][1],ms=voicing(set,spread),r=rough(ms),rmax=rough(voicing(set,0))||1;
+  let sum=[0,0,0];set.forEach(p=>{const c=pcCol(p);sum=sum.map((v,k)=>v+c[k])});const mx=Math.max(...sum,1),c=sum.map(v=>v/mx*255|0);
+  $("voSw").style.background=css(c);$("voSw").style.boxShadow=`0 0 30px ${css(c)}`;$("voCol").textContent=`rgb(${c.join(", ")}): aceeași la orice spațiere`;
+  $("voR").style.width=Math.min(100,r/rmax*100)+"%";$("voRtxt").textContent=`${(r/rmax*100).toFixed(0)}% din asperitatea clusterului strâns`;
+  $("voNotes").textContent=ms.map(m=>NAMES[m%12]+(Math.floor(m/12)-1)).join("  ");lastSet=[...set];lastMs=ms}
+function pad(m,dur,vel){if(!ac)return;const t=ac.currentTime,f=midiHz(m),g=ac.createGain(),lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.value=Math.min(4000,f*6);lp.connect(g);g.connect(master);
+  const os=[[1,"sine",0,1],[1,"triangle",6,.5],[1,"triangle",-6,.5],[2,"sine",3,.18]].map(([mul,type,det,a])=>{const o=ac.createOscillator(),og=ac.createGain();o.type=type;o.frequency.value=f*mul;o.detune.value=det;og.gain.value=a;o.connect(og);og.connect(lp);o.start(t);o.stop(t+dur+5);return o});
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vel,t+.35);g.gain.setTargetAtTime(vel*.7,t+.35,.8);g.gain.setTargetAtTime(.0001,t+dur,1.1)}
+function voPlay(ms){audio();const v=ms||voicing(VSETS[vsSel][1],spread);v.forEach((m,i)=>setTimeout(()=>pad(m,3.2,.075),i*40))}
+$("spread").addEventListener("input",()=>{voUpd()});$("spread").addEventListener("change",()=>voPlay());
+$("voPlay").onclick=()=>voPlay();
+$("voAB").onclick=()=>{const set=VSETS[vsSel][1];$("spread").value=0;voUpd();voPlay(voicing(set,0));
+  setTimeout(()=>{$("spread").value=3;voUpd();voPlay(voicing(set,3))},4200)};
+voUpd();
+const vcv=$("voice");
+function drawVoice(){const[W,H,x]=fit(vcv);if(!W)return;x.clearRect(0,0,W,H);const set=VSETS[vsSel][1],ms=voicing(set,spread);
+  const lo=36,hi=96,yOf=m=>H-14-(m-lo)/(hi-lo)*(H-28);
+  for(let m=lo;m<=hi;m+=12){const y=yOf(m);x.strokeStyle="#26262e";x.beginPath();x.moveTo(40,y);x.lineTo(W-10,y);x.stroke();
+    x.fillStyle="#8d8b99";x.font="12px IBM Plex Mono, monospace";x.textAlign="left";x.fillText("Do"+(m/12-1),4,y+4)}
+  const cx=40+(W-50)/2;
+  for(let i=0;i<ms.length-1;i++){const y1=yOf(ms[i]),y2=yOf(ms[i+1]),semi=ms[i+1]-ms[i];   /* the gap between neighbours: red when they rub */
+    x.strokeStyle=semi<=2?"#ff5a4f":semi<=4?"#ffcf3f":"#7be07b";x.lineWidth=2;x.setLineDash([4,4]);x.beginPath();x.moveTo(cx+70,y1);x.lineTo(cx+70,y2);x.stroke();x.setLineDash([]);
+    x.fillStyle=x.strokeStyle;x.font="12px IBM Plex Mono, monospace";x.fillText(semi+" st",cx+78,(y1+y2)/2+4)}
+  const bh=Math.max(3,Math.min(10,(H-28)/(hi-lo)-1));
+  ms.forEach((m,i)=>{const c=pcCol(m%12),y=yOf(m),close=(i&&ms[i]-ms[i-1]<3)||(i<ms.length-1&&ms[i+1]-ms[i]<3);
+    x.fillStyle=css(c);x.shadowColor=css(c);x.shadowBlur=14;x.fillRect(cx-60,y-bh/2,120,bh);x.shadowBlur=0;
+    x.fillStyle="#fff";x.font="600 12px Space Grotesk, sans-serif";x.textAlign="right";
+    x.fillText(NAMES[m%12]+(Math.floor(m/12)-1),cx-68-(close&&i%2?52:0),y+4);x.textAlign="left"})}
+const vhc=$("voHelix");spin(vhc);
+
+
+/* ---------- colour of a note with its exact pitch (a recording's notes carry cents: colours in between) */
+const noteCol=n=>n.c?wl2rgb(lightOf(midiHz(n.m+n.c/100)).nm):pcCol(n.m%12);
+/* ---------- isolate colours / frequencies (chapters 4-6) */
+const flt={pcs:new Set([0,1,2,3,4,5,6,7,8,9,10,11]),lo:24,hi:108,ver:0};
+const inF=n=>flt.pcs.has(n.m%12)&&n.m>=flt.lo&&n.m<=flt.hi;
+let sigIris=true,fNodes=null,irisBlur=14;
+function fltChanged(){flt.ver++;const nm=m=>NAMES[m%12]+(Math.floor(m/12)-1);$("fLbl").textContent=`${nm(flt.lo)} – ${nm(flt.hi)}`;
+  [...$("chips").children].forEach((b,pc)=>b.classList.toggle("off",!flt.pcs.has(pc)));
+  if(fNodes&&ac){fNodes[0].frequency.setTargetAtTime(midiHz(flt.lo)*.94,ac.currentTime,.05);fNodes[1].frequency.setTargetAtTime(Math.min(20000,midiHz(flt.hi)*1.06*4),ac.currentTime,.05)}}
+for(let pc=0;pc<12;pc++){const b=document.createElement("button");b.className="chip";b.style.background=css(pcCol(pc));b.textContent=NAMES[pc];b.title=NAMES[pc]+" · "+Math.round(lightOf(midiHz(60+pc)).nm)+" nm";
+  b.onclick=()=>{flt.pcs.has(pc)?flt.pcs.delete(pc):flt.pcs.add(pc);fltChanged()};$("chips").appendChild(b)}
+const setPcs=f=>{flt.pcs=new Set([...Array(12).keys()].filter(f));fltChanged()};
+$("fAll").onclick=()=>{setPcs(()=>true);flt.lo=24;flt.hi=108;$("fLo").value=24;$("fHi").value=108;fltChanged()};
+$("fWarm").onclick=()=>setPcs(pc=>lightOf(midiHz(60+pc)).nm>=570);
+$("fCool").onclick=()=>setPcs(pc=>lightOf(midiHz(60+pc)).nm<500);
+$("fInv").onclick=()=>setPcs(pc=>!flt.pcs.has(pc));
+$("fLo").addEventListener("input",e=>{flt.lo=Math.min(+e.target.value,flt.hi);e.target.value=flt.lo;fltChanged()});
+$("fHi").addEventListener("input",e=>{flt.hi=Math.max(+e.target.value,flt.lo);e.target.value=flt.hi;fltChanged()});
+$("fBlur").addEventListener("input",e=>{irisBlur=+e.target.value;flt.ver++});
+$("sigStyle").onclick=e=>{sigIris=!sigIris;e.target.textContent=sigIris?"iris":"linii";flt.ver++};
+fltChanged();
+/* ---------- the iris: time goes round once; each moment is a wedge in the blended colour of what sounds,
+   brightest at the height of its notes, fading to the pupil and to the rim; neighbours blur into each other */
+const irisCache=new Map();
+function irisImage(ns,size){const key=ns.length+":"+(ns.length?ns[0].t+ns[ns.length-1].t:0)+":"+flt.ver+":"+size;if(irisCache.has(key))return irisCache.get(key);
+  const S=720,col=new Float32Array(S*3),rad=new Float32Array(S),wt=new Float32Array(S),f=ns.filter(inF);
+  const{lo,hi,len}=songRange(ns.length?ns:[{m:60,t:0,d:1}]);
+  for(const n of f){const c=noteCol(n),a=Math.floor(n.t/len*S),b=Math.min(S-1,Math.ceil((n.t+n.d)/len*S)),r=(n.m-lo)/Math.max(1,hi-lo);
+    for(let i=a;i<=b;i++){const w=n.v||.8;col[i*3]+=c[0]*w;col[i*3+1]+=c[1]*w;col[i*3+2]+=c[2]*w;rad[i]+=r*w;wt[i]+=w}}
+  /* blur along the circle: the gradients between moments */
+  const bl=(arr,k,st)=>{const o=new Float32Array(arr.length);for(let i=0;i<S;i++)for(let j=-k;j<=k;j++){const q=((i+j)%S+S)%S,g=Math.exp(-j*j/(k*k/2));for(let c=0;c<st;c++)o[i*st+c]+=arr[q*st+c]*g}return o};
+  const kb=Math.max(1,irisBlur),C2=bl(col,kb,3),R2=bl(rad,kb,1),W2=bl(wt,kb,1);let wmax=1e-9;for(let i=0;i<S;i++)wmax=Math.max(wmax,W2[i]);
+  const cv=document.createElement("canvas");cv.width=cv.height=size;const x=cv.getContext("2d"),cx=size/2,R=size*.48,rp=R*.22;
+  x.fillStyle="#000";x.beginPath();x.arc(cx,cx,R,0,7);x.fill();
+  for(let i=0;i<S;i++){if(W2[i]<1e-6)continue;const w=W2[i],c=[0,1,2].map(k=>Math.min(255,C2[i*3+k]/w|0)),e=Math.pow(w/wmax,.45),rn=rp+(R-rp)*(.25+.7*(R2[i]/w));
+    const a0=i/S*2*Math.PI-Math.PI/2,a1=(i+1.6)/S*2*Math.PI-Math.PI/2,g=x.createRadialGradient(cx,cx,rp,cx,cx,R);
+    const at=(r,k)=>`rgba(${c.map(v=>v*k|0)},${Math.min(1,e*1.2)})`;
+    g.addColorStop(0,at(0,.15));g.addColorStop(Math.max(.01,(rn-rp)/(R-rp)*.6),at(0,.55));g.addColorStop((rn-rp)/(R-rp),at(0,1));g.addColorStop(Math.min(.99,(rn-rp)/(R-rp)+.12),at(0,.6));g.addColorStop(1,at(0,.12));
+    x.fillStyle=g;x.beginPath();x.moveTo(cx+rp*Math.cos(a0),cx+rp*Math.sin(a0));x.arc(cx,cx,R,a0,a1);x.arc(cx,cx,rp,a1,a0,true);x.closePath();x.fill()}
+  /* fibres: thin radial strokes, a little lighter */
+  let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  x.globalCompositeOperation="lighter";
+  for(let k=0;k<420;k++){const i=rnd()*S|0,w=W2[i];if(w<1e-6)continue;const c=[0,1,2].map(q=>C2[i*3+q]/w|0),a=(i+rnd())/S*2*Math.PI-Math.PI/2,r0=rp*(1+rnd()*.3),r1=r0+(R-r0)*(.3+rnd()*.7);
+    x.strokeStyle=`rgba(${c},${.08+.12*rnd()})`;x.lineWidth=.6+rnd();x.beginPath();x.moveTo(cx+r0*Math.cos(a),cx+r0*Math.sin(a));x.lineTo(cx+r1*Math.cos(a),cx+r1*Math.sin(a));x.stroke()}
+  x.globalCompositeOperation="source-over";
+  const lg=x.createRadialGradient(cx,cx,R*.85,cx,cx,R);lg.addColorStop(0,"rgba(0,0,0,0)");lg.addColorStop(1,"rgba(0,0,0,.85)");x.fillStyle=lg;x.beginPath();x.arc(cx,cx,R,0,7);x.fill();
+  if(irisCache.size>40)irisCache.clear();irisCache.set(key,cv);return cv}
+function drawIris(cv,ns,live){const[W,H,x]=fit(cv);if(!W)return;x.fillStyle="#060608";x.fillRect(0,0,W,H);if(!ns.length)return;
+  const size=Math.round(Math.min(W,H)*(devicePixelRatio||1)),img=irisImage(ns,Math.min(1024,size)),D=Math.min(W,H),ox=(W-D)/2,oy=(H-D)/2,cx=W/2,cy=H/2,{len}=songRange(ns);
+  x.save();if(live&&sPlaying){const t=ac.currentTime-sT0,a=t/len*2*Math.PI-Math.PI/2;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,D,-Math.PI/2,a);x.closePath();x.clip()}
+  x.drawImage(img,ox,oy,D,D);x.restore();
+  x.fillStyle="#000";x.beginPath();x.arc(cx,cy,D*.48*.22,0,7);x.fill();                     /* the pupil */
+  x.fillStyle="rgba(255,255,255,.75)";x.beginPath();x.arc(cx-D*.04,cy-D*.045,D*.018,0,7);x.fill();   /* a catch light */
+  if(live&&sPlaying){const t=ac.currentTime-sT0,a=t/len*2*Math.PI-Math.PI/2;x.strokeStyle="#ffffff90";x.lineWidth=1;x.beginPath();x.moveTo(cx+D*.11*Math.cos(a),cy+D*.11*Math.sin(a));x.lineTo(cx+D*.48*Math.cos(a),cy+D*.48*Math.sin(a));x.stroke()}}
+
+/* ---------- 9. songs as light: built-in public-domain tunes, or any MIDI file the viewer loads */
+const T=(arr,bpm)=>{let t=0;const out=[];for(const[m,b]of arr){if(m)out.push({m,t:t*60/bpm,d:b*60/bpm*.95,v:.8});t+=b}return out};
+const ODE1=[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1]];
+const ODE=[...ODE1,[64,1.5],[62,.5],[62,2],...ODE1,[62,1.5],[60,.5],[60,2],
+  [62,1],[62,1],[64,1],[60,1],[62,1],[64,.5],[65,.5],[64,1],[60,1],[62,1],[64,.5],[65,.5],[64,1],[62,1],[60,1],[62,1],[55,2],...ODE1,[62,1.5],[60,.5],[60,2]];
+const TW1=[[60,1],[60,1],[67,1],[67,1],[69,1],[69,1],[67,2],[65,1],[65,1],[64,1],[64,1],[62,1],[62,1],[60,2]],TW2=[[67,1],[67,1],[65,1],[65,1],[64,1],[64,1],[62,2]];
+const TWINKLE=[...TW1,...TW2,...TW2,...TW1];
+const ELISE1=[[76,.5],[75,.5],[76,.5],[75,.5],[76,.5],[71,.5],[74,.5],[72,.5],[69,1.5],[60,.5],[64,.5],[69,.5],[71,1.5],[64,.5],[68,.5],[71,.5],[72,1.5]];
+const ELISE=[...ELISE1,[64,.5],...ELISE1.slice(0,9),[60,.5],[64,.5],[69,.5],[71,1.5],[64,.5],[72,.5],[71,.5],[69,2]];
+const GRACE=[[55,1],[60,2],[64,.5],[60,.5],[64,2],[62,1],[60,2],[57,1],[55,2],[55,1],[60,2],[64,.5],[60,.5],[64,2],[62,1],[67,4],[64,1],[67,2],[64,.5],[67,.5],[64,2],[60,1],[55,2],[57,1],[60,2],[57,1],[55,2],[55,1],[60,2],[64,.5],[60,.5],[64,2],[62,1],[60,4]];
+const KING1=[[59,.5],[61,.5],[62,.5],[64,.5],[66,.5],[62,.5],[66,1],[65,.5],[61,.5],[65,1],[64,.5],[60,.5],[64,1]];
+const KING=[...KING1,[59,.5],[61,.5],[62,.5],[64,.5],[66,.5],[62,.5],[66,.5],[71,.5],[69,.5],[66,.5],[62,.5],[66,.5],[69,2]];
+const MINUET=[[74,1],[67,.5],[69,.5],[71,.5],[72,.5],[74,1],[67,1],[67,1],[76,1],[72,.5],[74,.5],[76,.5],[78,.5],[79,1],[67,1],[67,1],
+  [72,1],[74,.5],[72,.5],[71,.5],[69,.5],[71,1],[72,.5],[71,.5],[69,.5],[67,.5],[66,1],[67,.5],[69,.5],[71,.5],[67,.5],[71,1],[69,3]];
+const SONGS=[["Oda bucuriei · Beethoven",T(ODE,120)],["Twinkle, twinkle (Ah, vous dirai-je, maman)",T(TWINKLE,110)],["Für Elise · Beethoven",T(ELISE,150)],
+  ["Amazing Grace",T(GRACE,90)],["În sala regelui munților · Grieg",T([...KING,...KING.map(([m,b])=>[m+12,b])],150)],["Menuet în Sol · Petzold",T(MINUET,130)]];
+let songAudio=null,songSrc=null,song=SONGS[0][1],songName=SONGS[0][0],sIdx=0,sPlaying=false,sT0=0,sNext=0,sTimer=null,trail=[],fp=new Array(12).fill(0),fpTotal=0;
+const sRow=$("songs");SONGS.forEach(([n,notes],i)=>{const b=document.createElement("button");b.textContent=n.split(" · ")[0];b.title=n;b.onclick=()=>loadSong(notes,n);sRow.appendChild(b)});
+function markSongs(){[...sRow.children].forEach(b=>b.classList.toggle("on",b.title===songName))}
+function loadSong(notes,name,buf){stopSong();songAudio=buf||null;song=[...notes].sort((a,b)=>a.t-b.t);songName=name;trail=[];fp.fill(0);fpTotal=0;markSongs();
+  const len=song.length?Math.max(...song.map(n=>n.t+n.d)):0;$("songInfo").textContent=`${name} · ${song.length} note · ${Math.floor(len/60)}:${String(Math.round(len%60)).padStart(2,"0")}`}
+function voiceAt(m,t,d,v){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=midiHz(m);o.type="triangle";o.frequency.value=f;o2.frequency.value=f*2;
+  const g2=ac.createGain();g2.gain.value=.15;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(master);const a=.09*v;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.015);g.gain.setTargetAtTime(a*.5,t+.015,.3);g.gain.setTargetAtTime(.0001,t+Math.max(.08,d),.18);
+  o.start(t);o2.start(t);o.stop(t+d+1.2);o2.stop(t+d+1.2)}
+function schedule(){const now=ac.currentTime-sT0;while(sNext<song.length&&song[sNext].t<now+.2){const n=song[sNext++];if(inF(n))voiceAt(n.m,sT0+n.t,n.d,n.v)}
+  if(sNext>=song.length&&now>Math.max(...song.map(n=>n.t+n.d))+1){stopSong();return}sTimer=setTimeout(schedule,50)}
+function playSong(){audio();if(!song.length)return;stopAll("song");stopSong();trail=[];fp.fill(0);fpTotal=0;sT0=ac.currentTime+.1;sNext=0;sPlaying=true;$("songPlay").textContent="■ Oprește";$("sPlay5").textContent="■ Oprește";$("aPlay").textContent="■ Oprește";
+  if(songAudio){songSrc=ac.createBufferSource();songSrc.buffer=songAudio;const hp=ac.createBiquadFilter(),lp=ac.createBiquadFilter();hp.type="highpass";lp.type="lowpass";hp.Q.value=lp.Q.value=.7;fNodes=[hp,lp];fltChanged();songSrc.connect(hp);hp.connect(lp);lp.connect(master);songSrc.start(sT0);songSrc.onended=()=>{if(sPlaying)stopSong()}}else schedule()}
+function stopSong(){sPlaying=false;clearTimeout(sTimer);if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}$("songPlay").textContent="▶ Cântă";$("sPlay5").textContent="▶ Cântă";$("aPlay").textContent="▶ Ascultă cu forme"}
+$("songPlay").onclick=()=>sPlaying?stopSong():playSong();
+$("ord3").onclick=()=>setOrder(!fifths);
+const _so=setOrder;setOrder=f=>{_so(f);$("ord3").textContent="Ordine: "+(f?"cercul cvintelor":"cromatică")};
+/* a small Standard MIDI File reader: notes from every track, the tempo map applied */
+function parseMidi(buf){const d=new DataView(buf);let p=0;const str=n=>{let s="";for(let i=0;i<n;i++)s+=String.fromCharCode(d.getUint8(p+i));p+=n;return s};
+  if(str(4)!=="MThd")throw new Error("nu e un fișier MIDI");const hl=d.getUint32(p);p+=4;const ntr=d.getUint16(p+2),div=d.getUint16(p+4);p+=hl;
+  if(div&0x8000)throw new Error("timecode SMPTE: nu e acceptat");const evs=[],tempos=[[0,500000]];
+  for(let k=0;k<ntr&&p<d.byteLength;k++){if(str(4)!=="MTrk")break;const len=d.getUint32(p);p+=4;const end=p+len;let tick=0,run=0;const on={};
+    const vlq=()=>{let v=0,b;do{b=d.getUint8(p++);v=(v<<7)|(b&127)}while(b&128);return v};
+    while(p<end){tick+=vlq();let st=d.getUint8(p);if(st&128)p++;else st=run;
+      if(st===0xFF){const ty=d.getUint8(p++),l=vlq();if(ty===0x51)tempos.push([tick,(d.getUint8(p)<<16)|(d.getUint8(p+1)<<8)|d.getUint8(p+2)]);p+=l;continue}
+      if(st===0xF0||st===0xF7){p+=vlq();continue}
+      run=st;const t=st&0xF0,ch=st&15,a=d.getUint8(p++),b=(t===0xC0||t===0xD0)?0:d.getUint8(p++);
+      if(ch===9)continue;   /* (drums: not pitches) */
+      const key=ch*128+a;
+      if(t===0x90&&b>0){(on[key]=on[key]||[]).push([tick,b])}
+      else if(t===0x80||(t===0x90&&b===0)){const o=on[key]&&on[key].shift();if(o)evs.push([o[0],tick,a,o[1]])}}
+    p=end}
+  tempos.sort((x,y)=>x[0]-y[0]);
+  const sec=tk=>{let s=0,lt=0,us=500000;for(const[t0,u]of tempos){if(t0>=tk)break;s+=(t0-lt)/div*us/1e6;lt=t0;us=u}return s+(tk-lt)/div*us/1e6};
+  return evs.map(([a,b,m,v])=>({m,t:sec(a),d:Math.max(.05,sec(b)-sec(a)),v:v/127})).sort((x,y)=>x.t-y.t)}
+async function loadFile(f){try{const notes=parseMidi(await f.arrayBuffer());if(!notes.length)throw new Error("n-am găsit note (în afară de tobe)");
+  loadSong(notes.slice(0,6000),f.name.replace(/\.(mid|midi)$/i,""))}catch(err){$("songInfo").textContent="Nu l-am putut citi: "+err.message}}
+$("midFile").addEventListener("change",e=>e.target.files[0]&&loadFile(e.target.files[0]));
+const drop=$("drop");["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)loadFile(f)});
+loadSong(SONGS[0][1],SONGS[0][0]);
+/* Krumhansl-Kessler key profiles: the key the fingerprint fits best */
+const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function keyOf(h){let best=["",-2];const corr=(a,b)=>{const ma=a.reduce((x,y)=>x+y)/12,mb=b.reduce((x,y)=>x+y)/12;let n=0,da=0,db=0;for(let i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return n/Math.sqrt(da*db||1)};
+  for(let r=0;r<12;r++){const rot=h.map((_,i)=>h[(i+r)%12]);const c1=corr(rot,KMAJ),c2=corr(rot,KMIN);if(c1>best[1])best=[NAMES[r]+" major",c1];if(c2>best[1])best=[NAMES[r]+" minor",c2]}return best[0]}
+const ccn=$("constel"),rcv=$("ribbon");
+function drawSong(){const now=sPlaying?ac.currentTime-sT0:-1,sounding=song.filter(n=>now>=n.t&&now<n.t+n.d&&inF(n));
+  /* the fingerprint grows as the song plays */
+  if(sPlaying)sounding.forEach(n=>{fp[n.m%12]+=1/60;fpTotal+=1/60});
+  const top=sounding.length?sounding.reduce((a,b)=>b.m>a.m?b:a):null;
+  if(top&&(!trail.length||trail[trail.length-1].n!==top)){trail.push({n:top,pc:top.m%12,age:0});if(trail.length>40)trail.shift()}
+  /* left: the constellation */
+  {const[W,H,x]=fit(ccn);if(!W)return;x.clearRect(0,0,W,H);const R=Math.min(W,H)*.36,cx=W/2,cy=H/2-8,P=(pc,r)=>{const a=ang(pc,morph);return[cx+(r||R)*Math.cos(a),cy+(r||R)*Math.sin(a)]};
+    x.strokeStyle="#26262e";x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();
+    if(fpTotal>0){const mx=Math.max(...fp);const pts=[];for(let i=0;i<12;i++){const pc=fifths?(i*7)%12:i;pts.push([...P(pc,R*(.08+.92*fp[pc]/mx)),pcCol(pc)])}
+      fillBlend(x,pts,.2);x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.strokeStyle="#ffffff40";x.lineWidth=1;x.stroke()}
+    trail.forEach((t,i)=>{if(!i)return;const[a,b]=P(trail[i-1].pc),[c,d]=P(t.pc),al=(i/trail.length)**1.5;
+      const g=x.createLinearGradient(a,b,c,d),c1=pcCol(trail[i-1].pc),c2=pcCol(t.pc);g.addColorStop(0,`rgba(${c1},${al})`);g.addColorStop(1,`rgba(${c2},${al})`);
+      x.strokeStyle=g;x.lineWidth=1+2*al;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()});
+    const spc=[...new Set(sounding.map(n=>n.m%12))];
+    if(spc.length>2){const ord=spc.sort((a,b)=>((ang(a,morph)%6.2832)+6.2832)%6.2832-((ang(b,morph)%6.2832)+6.2832)%6.2832);fillBlend(x,ord.map(pc=>[...P(pc),pcCol(pc)]),.8)}
+    for(let pc=0;pc<12;pc++){const[a,b]=P(pc),on=spc.includes(pc),c=pcCol(pc);x.beginPath();x.arc(a,b,on?11:6,0,7);x.fillStyle=on?css(c):css(c.map(v=>v*.4|0));
+      if(on){x.shadowColor=css(c);x.shadowBlur=22}x.fill();x.shadowBlur=0;const an=Math.atan2(b-cy,a-cx);
+      x.fillStyle=on?"#fff":"#8d8b99";x.font="600 12px Space Grotesk, sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(NAMES[pc],cx+(R+24)*Math.cos(an),cy+(R+24)*Math.sin(an))}
+    x.fillStyle="#8d8b99";x.font="13px Space Grotesk, sans-serif";x.textAlign="center";
+    x.fillText(fpTotal>2?"amprenta: "+keyOf(fp):"amprenta apare pe măsură ce cântă",cx,H-14)}
+  /* right: the ribbon */
+  {const[W,H,x]=fit(rcv);if(!W)return;const lo=Math.min(...song.map(n=>n.m),60)-2,hi=Math.max(...song.map(n=>n.m),72)+2,span=7,nowX=W*.25,pps=W/span;
+    let s=[0,0,0];sounding.forEach(n=>{const c=pcCol(n.m%12);s=s.map((v,i)=>v+c[i])});const mx=Math.max(...s,1),bg=s.map(v=>v/mx*60|0);
+    x.fillStyle=sounding.length?`rgb(${bg})`:"#060608";x.fillRect(0,0,W,H);
+    const yOf=m=>H-12-(m-lo)/(hi-lo)*(H-24),bh=Math.max(3,(H-24)/(hi-lo)-1),t=Math.max(0,now);
+    for(const n of song){const x0=nowX+(n.t-t)*pps,x1=x0+n.d*pps;if(x1<0||x0>W)continue;const inn=inF(n),c=inn?noteCol(n):[40,40,46],on=inn&&now>=n.t&&now<n.t+n.d;
+      x.fillStyle=css(on?c:c.map(v=>v*(x0>nowX?.75:.35)|0));if(on){x.shadowColor=css(c);x.shadowBlur=18}x.fillRect(x0,yOf(n.m)-bh/2,Math.max(2,x1-x0-1),bh);x.shadowBlur=0}
+    x.fillStyle="#ffffff60";x.fillRect(nowX,0,1,H)}}
+(function loop4(){drawSong();requestAnimationFrame(loop4)})();
+
+
+/* ---------- 10. time as an axis: a 3D sculpture of the song, and a 2D sigil per song */
+const scv=$("sculpt");let syaw=.35,spitch=.3,sdrag=null,sauto=true,st0=performance.now();
+function sculptDrag(cv){cv.addEventListener("pointerdown",e=>{sdrag=[e.clientX,e.clientY,syaw,spitch];sauto=false;cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+cv.addEventListener("pointermove",e=>{if(!sdrag)return;syaw=Math.max(-1.3,Math.min(1.3,sdrag[2]+(e.clientX-sdrag[0])*.006));spitch=Math.max(-1.2,Math.min(1.2,sdrag[3]+(e.clientY-sdrag[1])*.006))});
+for(const t of["pointerup","pointercancel"])cv.addEventListener(t,()=>{sdrag=null;cv.style.cursor="grab"})}
+sculptDrag(scv);sculptDrag($("aSculpt"));
+function songRange(ns){let lo=127,hi=0,len=0;ns.forEach(n=>{lo=Math.min(lo,n.m);hi=Math.max(hi,n.m);len=Math.max(len,n.t+n.d)});return{lo,hi:Math.max(hi,lo+1),len:Math.max(len,.1)}}
+function melodyOf(ns){/* the top voice: at each onset, the highest note starting there */const out=[];let i=0;
+  while(i<ns.length){let j=i,top=ns[i];while(j<ns.length&&ns[j].t-ns[i].t<.03){if(ns[j].m>top.m)top=ns[j];j++}out.push(top);i=j}return out}
+function drawSculpt(cv){const[W,H,x]=fit(cv||scv);if(!W)return;x.fillStyle="#060608";x.fillRect(0,0,W,H);if(!song.length)return;const songF=song.filter(inF);if(!songF.length)return;
+  if(sauto)syaw=.35*Math.sin((performance.now()-st0)/6000);
+  const{lo,hi,len}=songRange(song),S=Math.min(W,H),R=S*.3,L=W*.8,D=L*2.2,cy=Math.cos(syaw),sy=Math.sin(syaw),cp=Math.cos(spitch),sp=Math.sin(spitch);
+  const Pr=(a,m,t)=>{const r=R*(.35+.65*(m-lo)/(hi-lo)),px=r*Math.cos(a),py=-r*Math.sin(a),pz=(t/len-.5)*L;
+    /* time runs along the screen's x before turning: rotate the (pz, px, py) frame */
+    const X=pz,Y=py,Z=px;const x1=X*cy-Z*sy,z1=X*sy+Z*cy,y2=Y*cp-z1*sp,z2=Y*sp+z1*cp,f=D/(D+z2);return[W/2+x1*f,H/2+y2*f,z2]},P=(pc,m,t)=>Pr(ang(pc,morph),m,t),ringAt=t=>Array.from({length:37},(_,i)=>Pr(i/36*2*Math.PI,hi,t));
+  const now=sPlaying?ac.currentTime-sT0:-1,ns=songF.length>3000?songF.slice(0,3000):songF;
+  /* the time axis */
+  const a0=P(0,lo,0),a1=P(0,lo,len);x.strokeStyle="#26262e";x.lineWidth=1;
+  for(let k=0;k<=4;k++){const ring=ringAt(len*k/4);x.beginPath();ring.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.stroke()}
+  /* melody links */
+  const mel=melodyOf(ns);x.lineWidth=1;
+  for(let i=1;i<mel.length;i++){const a=mel[i-1],b=mel[i],[x0,y0]=P(a.m%12,a.m,a.t+a.d),[x1,y1]=P(b.m%12,b.m,b.t);x.strokeStyle="#ffffff30";x.beginPath();x.moveTo(x0,y0);x.lineTo(x1,y1);x.stroke()}
+  /* each note: a segment along time, far ones first */
+  const segs=ns.map(n=>{const A=P(n.m%12,n.m,n.t),B=P(n.m%12,n.m,n.t+n.d);return[n,A,B,(A[2]+B[2])/2]}).sort((a,b)=>b[3]-a[3]);
+  for(const[n,A,B]of segs){const c=noteCol(n),on=now>=n.t&&now<n.t+n.d,past=now>n.t+n.d;
+    x.strokeStyle=css(on?c:c.map(v=>v*(sPlaying&&!past?.45:.85)|0));x.lineWidth=on?6:3.5;x.lineCap="round";if(on){x.shadowColor=css(c);x.shadowBlur=20}
+    x.beginPath();x.moveTo(A[0],A[1]);x.lineTo(B[0]+(B[0]===A[0]?.5:0),B[1]);x.stroke();x.shadowBlur=0}
+  /* the play head: a disc at "now", filled with the sounding notes' colours */
+  if(now>=0){const ring=ringAt(now);x.beginPath();ring.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));
+    x.strokeStyle="#ffffff70";x.lineWidth=1.5;x.stroke();const snd=ns.filter(n=>now>=n.t&&now<n.t+n.d);
+    if(snd.length>1){const pts=snd.map(n=>{const[a,b]=P(n.m%12,n.m,now);return[a,b,pcCol(n.m%12)]});fillBlend(x,pts,.7)}}
+  $("sculptInfo").textContent=`${songName} · timpul curge de la stânga la dreapta · unghi = nota (${fifths?"cercul cvintelor":"cromatic"}) · distanța de la centru = înălțimea`}
+/* sigils: angle = time (one turn = the whole songF), radius = pitch, colour = the note */
+function drawSigil(cv,ns,live){if(sigIris)return drawIris(cv,ns,live);const ns0=ns;ns=ns0.filter(inF);const[W,H,x]=fit(cv);if(!W)return;x.fillStyle="#060608";x.fillRect(0,0,W,H);if(!ns.length)return;
+  const{lo,hi,len}=songRange(ns),cx=W/2,cy=H/2,R=Math.min(W,H)*.46,rOf=m=>R*(.25+.75*(m-lo)/(hi-lo)),aOf=t=>t/len*2*Math.PI-Math.PI/2;
+  const mel=melodyOf(ns.length>4000?ns.slice(0,4000):ns);x.lineWidth=.8;
+  for(let i=1;i<mel.length;i++){const a=mel[i-1],b=mel[i],c=pcCol(b.m%12);x.strokeStyle=`rgba(${c},.35)`;x.beginPath();
+    x.moveTo(cx+rOf(a.m)*Math.cos(aOf(a.t+a.d)),cy+rOf(a.m)*Math.sin(aOf(a.t+a.d)));x.lineTo(cx+rOf(b.m)*Math.cos(aOf(b.t)),cy+rOf(b.m)*Math.sin(aOf(b.t)));x.stroke()}
+  const now=live&&sPlaying?ac.currentTime-sT0:1e9;
+  for(const n of ns.length>4000?ns.slice(0,4000):ns){if(n.t>now)continue;const c=noteCol(n);x.strokeStyle=css(c);x.lineWidth=Math.max(1.5,R*.035);x.lineCap="round";
+    x.beginPath();x.arc(cx,cy,rOf(n.m),aOf(n.t),Math.max(aOf(n.t)+.02,aOf(n.t+n.d)));x.stroke()}}
+const sigWrap=$("sigils"),sigs=[];
+function sigList(){const list=SONGS.map(([n,ns])=>[n,ns]);if(!SONGS.some(([n])=>n===songName))list.push([songName,song]);return list}
+function buildSigils(){sigWrap.innerHTML="";sigs.length=0;
+  sigList().forEach(([n,ns])=>{const d=document.createElement("div");d.className="sig"+(n===songName?" on":"");const c=document.createElement("canvas");d.appendChild(c);
+    const l=document.createElement("div");l.textContent=n.split(" · ")[0];d.appendChild(l);d.onclick=()=>{loadSong(ns,n);buildSigils()};sigWrap.appendChild(d);sigs.push([c,ns,n])})}
+const _ls=loadSong;loadSong=(notes,name,buf)=>{_ls(notes,name,buf);if(sigWrap)buildSigils();$("sName5").textContent=name};
+$("sName5").textContent=songName;
+buildSigils();let sigTick=0;
+requestAnimationFrame(function loop5(){drawSculpt();drawSculpt($("aSculpt"));drawSigil($("aSigil"),aSong?song:[],true);drawChroma();if(sigTick++%6===0)sigs.forEach(([c,ns,n])=>drawSigil(c,n===songName?song:ns,n===songName));requestAnimationFrame(loop5)});
+
+
+/* ---------- 11. any recording: FFT -> note energies -> notes (an estimate), and a chroma picture */
+let aSong=false,aChroma=null,aFrames=0,aHopS=0,aImg=null;
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){
+    const ur=re[i+k],ui=im[i+k],vr=re[i+k+len/2]*cr-im[i+k+len/2]*ci,vi=re[i+k+len/2]*ci+im[i+k+len/2]*cr;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi;
+    const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+async function analyse(buf,name){
+  const info=$("aInfo"),prog=$("aProg"),sr0=buf.sampleRate,ds=sr0>=44100?2:1,sr=sr0/ds,len=Math.min(buf.length,sr0*300)/ds|0;
+  const c0=buf.getChannelData(0),c1=buf.numberOfChannels>1?buf.getChannelData(1):c0,mono=new Float32Array(len);
+  for(let i=0;i<len;i++){let v=0;for(let k=0;k<ds;k++){const j=i*ds+k;v+=c0[j]+c1[j]}mono[i]=v/(2*ds)}
+  const N=8192,hop=1024,frames=Math.max(0,Math.floor((len-N)/hop)),LO=33,HI=96,NM=HI-LO+1,E=new Float32Array(frames*NM),win=new Float32Array(N);
+  for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  /* each note reads the bins within a quarter tone of it (at least its nearest bin): neighbours do not share bins */
+  const band=[];for(let m=LO;m<=HI;m++){const f=midiHz(m),c=Math.round(f*N/sr),w=Math.floor(f*(Math.pow(2,1/48)-1)*N/sr);band.push([Math.max(1,c-w),c+w])}
+  const re=new Float64Array(N),im=new Float64Array(N),CE=new Float32Array(frames*NM);let gmax=1e-9;
+  for(let f=0;f<frames;f++){for(let i=0;i<N;i++){re[i]=mono[f*hop+i]*win[i];im[i]=0}fft(re,im);
+    const e=E.subarray(f*NM,(f+1)*NM);
+    for(let k=0;k<NM;k++){let mx=0,mb=band[k][0];for(let b=band[k][0];b<=band[k][1];b++){const v=Math.hypot(re[b],im[b]);if(v>mx){mx=v;mb=b}}e[k]=mx;
+      const a=Math.hypot(re[mb-1],im[mb-1]),c=Math.hypot(re[mb+1],im[mb+1]),den=a-2*mx+c,dl=den<0?.5*(a-c)/den:0,fe=(mb+dl)*sr/N;
+      CE[f*NM+k]=Math.max(-50,Math.min(50,1200*Math.log2(fe/midiHz(LO+k))))}
+    for(let k=0;k<NM;k++){const v=e[k];if(k+12<NM)e[k+12]=Math.max(0,e[k+12]-.5*v);if(k+19<NM)e[k+19]=Math.max(0,e[k+19]-.3*v);if(k+24<NM)e[k+24]=Math.max(0,e[k+24]-.25*v)}   /* (overtones are not notes) */
+    for(let k=0;k<NM;k++)if(e[k]>gmax)gmax=e[k];
+    if(f%150===0){prog.style.width=(f/frames*80)+"%";info.textContent=`analizez… ${Math.round(f/frames*100)}%`;await new Promise(r=>setTimeout(r))}}
+  /* notes: local peaks over a floor, at most 5 at a time, followed from frame to frame */
+  const notes=[],act={},hs=hop/sr,off=N/2/sr,floor=.06*gmax,prevE=new Float32Array(NM);aChroma=new Float32Array(frames*12);
+  for(let f=0;f<frames;f++){const e=E.subarray(f*NM,(f+1)*NM);let fmax=0;for(let k=0;k<NM;k++){fmax=Math.max(fmax,e[k]);aChroma[f*12+(LO+k)%12]+=e[k]}
+    const thr=Math.max(floor,.3*fmax),c=[];for(let k=0;k<NM;k++)if(e[k]>thr&&(k===0||e[k]>=e[k-1])&&(k===NM-1||e[k]>=e[k+1]))c.push(k);
+    c.sort((a,b)=>e[b]-e[a]);const pick=new Set(c.slice(0,5));
+    const close=(k,a)=>{if(a.end-a.start>=1)notes.push({m:LO+ +k,t:a.start*hs+off,d:(a.end-a.start+1)*hs,v:Math.min(1,Math.sqrt(a.pk/gmax)*1.4),c:a.ws?a.cs/a.ws:0})};
+    for(const k of pick){const a=act[k],ce=CE[f*NM+k];
+      if(a&&e[k]>1.8*prevE[k]&&f-a.start>1){close(k,a);act[k]={start:f,end:f,miss:0,pk:e[k],cs:ce*e[k],ws:e[k]}}   /* a new attack on the same note */
+      else if(a){a.end=f;a.miss=0;a.pk=Math.max(a.pk,e[k]);a.cs+=ce*e[k];a.ws+=e[k]}else act[k]={start:f,end:f,miss:0,pk:e[k],cs:ce*e[k],ws:e[k]}}
+    prevE.set(e);
+    for(const k in act)if(!pick.has(+k)){const a=act[k];if(++a.miss>1){if(a.end-a.start>=1)notes.push({m:LO+ +k,t:a.start*hs+off,d:(a.end-a.start+1)*hs,v:Math.min(1,Math.sqrt(a.pk/gmax)*1.4),c:a.ws?a.cs/a.ws:0});delete act[k]}}}
+  for(const k in act){const a=act[k];if(a.end-a.start>=1)notes.push({m:LO+ +k,t:a.start*hs+off,d:(a.end-a.start+1)*hs,v:Math.min(1,Math.sqrt(a.pk/gmax)*1.4),c:a.ws?a.cs/a.ws:0})}
+  aFrames=frames;aHopS=hs;
+  /* the chroma picture, once: x = time, y = the 12 notes, brightness = how much */
+  let cmax=1e-9;for(let i=0;i<aChroma.length;i++)cmax=Math.max(cmax,aChroma[i]);
+  aImg=document.createElement("canvas");aImg.width=Math.max(1,frames);aImg.height=12;const ix=aImg.getContext("2d"),id=ix.createImageData(Math.max(1,frames),12);
+  for(let f=0;f<frames;f++)for(let pc=0;pc<12;pc++){const v=Math.pow(aChroma[f*12+pc]/cmax,.6),c=pcCol(pc),o=((11-pc)*frames+f)*4;id.data[o]=c[0]*v;id.data[o+1]=c[1]*v;id.data[o+2]=c[2]*v;id.data[o+3]=255}
+  ix.putImageData(id,0,0);
+  prog.style.width="100%";aSong=true;notes.sort((a,b)=>a.t-b.t);loadSong(notes.slice(0,8000),name,buf);
+  info.textContent=`${name}: ${notes.length} note estimate în ${Math.floor(len/sr/60)}:${String(Math.round(len/sr%60)).padStart(2,"0")} · tonalitate probabilă: ${keyOf(Array.from({length:12},(_,pc)=>{let t=0;for(let f=0;f<frames;f++)t+=aChroma[f*12+pc];return t}))}`;
+  $("aPlay").disabled=false}
+async function loadAudio(f){audio();$("aInfo").textContent="decodez…";$("aProg").style.width="2%";
+  try{const buf=await ac.decodeAudioData(await f.arrayBuffer());await analyse(buf,f.name.replace(/\.[^.]+$/,""))}
+  catch(err){$("aInfo").textContent="Nu l-am putut citi: "+(err.message||"format necunoscut");$("aProg").style.width="0"}}
+$("aFile").addEventListener("change",e=>e.target.files[0]&&loadAudio(e.target.files[0]));
+const adrop=$("adrop");["dragenter","dragover"].forEach(t=>adrop.addEventListener(t,e=>{e.preventDefault();adrop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>adrop.addEventListener(t,e=>{e.preventDefault();adrop.classList.remove("over")}));
+adrop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)loadAudio(f)});
+$("aPlay").onclick=()=>sPlaying?stopSong():playSong();
+$("sPlay5").onclick=()=>sPlaying?stopSong():playSong();
+function drawChroma(){const cv=$("chroma"),[W,H,x]=fit(cv);if(!W)return;x.fillStyle="#060608";x.fillRect(0,0,W,H);
+  if(!aImg||!aSong){x.fillStyle="#8d8b99";x.font="14px Space Grotesk, sans-serif";x.textAlign="center";x.fillText("încarcă un fișier audio",W/2,H/2);return}
+  x.imageSmoothingEnabled=true;x.drawImage(aImg,0,0,W,H);
+  for(let pc=0;pc<12;pc++)if(!flt.pcs.has(pc)){x.fillStyle="rgba(6,6,8,.85)";x.fillRect(0,(11-pc)*H/12,W,H/12)}
+  if(sPlaying&&songAudio){const t=ac.currentTime-sT0,px=t/(aFrames*aHopS)*W;x.fillStyle="#fff";x.fillRect(px,0,2,H)}}
+/* chapters */
+const CHT=["Sunet = lumină?","Culori și forme","În 3D","Forma unei piese","Formă + timp","Orice melodie"];
+const tabs=$("tabs");CHT.forEach((t,i)=>{const b=document.createElement("button");b.innerHTML=`<b>${i+1}</b>${t}`;b.onclick=()=>{location.hash="c"+(i+1)};tabs.appendChild(b)});
+function showCh(n){curCh=n;$("fbar").classList.toggle("show",n>=4);if(typeof stopAll==="function")stopAll();if(ac)ladderSound();document.querySelectorAll("[data-chap]").forEach(e=>e.classList.toggle("show",+e.dataset.chap===n));
+  [...tabs.children].forEach((b,i)=>b.classList.toggle("on",i+1===n));const nav=$("chnav");nav.innerHTML="";
+  if(n>1){const b=document.createElement("button");b.textContent=`← ${n-1}. ${CHT[n-2]}`;b.onclick=()=>{location.hash="c"+(n-1)};nav.appendChild(b)}else nav.appendChild(document.createElement("span"));
+  if(n<6){const b=document.createElement("button");b.textContent=`${n+1}. ${CHT[n]} →`;b.onclick=()=>{location.hash="c"+(n+1)};nav.appendChild(b)}
+  const top=tabs.getBoundingClientRect().top;if(top<0)tabs.scrollIntoView()}
+const chFromHash=()=>{const m=/^#c([1-6])$/.exec(location.hash);return m?+m[1]:1};
+addEventListener("hashchange",()=>showCh(chFromHash()));showCh(chFromHash());
+
+(function loop3(){drawVoice();const set=VSETS[vsSel][1];drawHelix(vhc,{pcs:set,ms:voicing(set,spread)},false);requestAnimationFrame(loop3)})();
+
+
+}
+</script>
+</body>
+</html>
