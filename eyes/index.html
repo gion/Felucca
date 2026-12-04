@@ -274,7 +274,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
 <section class="band intro" data-chap="7"><p class="kicker">Capitolul 7</p><h1>Live</h1><p class="lead">Până acum piesa era cunoscută dinainte: avea un început și un sfârșit. Pe scenă nu știi ce urmează. Aici semnalul vine în timp real, de la microfon sau dintr-o placă de sunet legată la mixer, și se transformă pe loc în lumină. Irisul nu se mai închide la final: se rotește continuu, ca un radar, și fiecare tură se suprapune peste cea veche. Scenele se pot schimba singure, ca proiecția din spatele scenei să nu fie cinci minute la fel.</p></section>
 <section class="band" data-chap="7">
   <div class="row">
-    <select id="lvSrc" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;max-width:100%"><option value="song">sursă: piesa din pagină (cap. 4–6)</option></select>
+    <select id="lvSrc" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;max-width:100%"><option value="default">sursă: microfon / intrarea implicită</option><option value="file">sursă: un fișier audio (pentru probă)</option></select><input id="lvFile" type="file" accept="audio/*" hidden>
     <button id="lvStart">● Pornește intrarea</button><button id="lvFull">⛶ Ecran complet</button>
     <label class="note" style="display:flex;align-items:center;gap:8px">sensibilitate <input id="lvGain" type="range" min="0.3" max="3" step="0.05" value="1" style="width:110px;height:44px"></label>
   </div>
@@ -890,7 +890,7 @@ function drawChroma(){const cv=$("chroma"),[W,H,x]=fit(cv);if(!W)return;x.fillSt
 /* chapters */
 const CHT=["Sunet = lumină?","Culori și forme","În 3D","Forma unei piese","Formă + timp","Orice melodie","Live"];
 const tabs=$("tabs");CHT.forEach((t,i)=>{const b=document.createElement("button");b.innerHTML=`<b>${i+1}</b>${t}`;b.onclick=()=>{location.hash="c"+(i+1)};tabs.appendChild(b)});
-function showCh(n){curCh=n;$("fbar").classList.toggle("show",n>=4&&n<=6);if(typeof stopAll==="function")stopAll();if(ac)ladderSound();document.querySelectorAll("[data-chap]").forEach(e=>e.classList.toggle("show",+e.dataset.chap===n));
+function showCh(n){curCh=n;if(n!==7&&window.__lvStop)window.__lvStop();$("fbar").classList.toggle("show",n>=4&&n<=6);if(typeof stopAll==="function")stopAll();if(ac)ladderSound();document.querySelectorAll("[data-chap]").forEach(e=>e.classList.toggle("show",+e.dataset.chap===n));
   [...tabs.children].forEach((b,i)=>b.classList.toggle("on",i+1===n));const nav=$("chnav");nav.innerHTML="";
   if(n>1){const b=document.createElement("button");b.textContent=`← ${n-1}. ${CHT[n-2]}`;b.onclick=()=>{location.hash="c"+(n-1)};nav.appendChild(b)}else nav.appendChild(document.createElement("span"));
   if(n<7){const b=document.createElement("button");b.textContent=`${n+1}. ${CHT[n]} →`;b.onclick=()=>{location.hash="c"+(n+1)};nav.appendChild(b)}
@@ -923,20 +923,22 @@ $("lvAuto").onclick=e=>{LV.auto=!LV.auto;e.target.classList.toggle("on",LV.auto)
 $("lvEvery").addEventListener("input",e=>{LV.every=+e.target.value;$("lvEveryL").textContent=LV.every+" s"});
 $("lvTurn").addEventListener("input",e=>{LV.turn=+e.target.value;$("lvTurnL").textContent=LV.turn+" s"});
 async function lvDevices(){try{const d=await navigator.mediaDevices.enumerateDevices(),sel=$("lvSrc"),cur=sel.value;
-  sel.innerHTML='<option value="song">sursă: piesa din pagină (cap. 4–6)</option><option value="default">sursă: microfon / intrarea implicită</option>';
+  sel.innerHTML='<option value="default">sursă: microfon / intrarea implicită</option><option value="file">sursă: un fișier audio (pentru probă)</option>';
   d.filter(x=>x.kind==="audioinput"&&x.deviceId&&x.deviceId!=="default").forEach((x,i)=>{const o=document.createElement("option");o.value=x.deviceId;o.textContent="sursă: "+(x.label||"intrare audio "+(i+1));sel.appendChild(o)});
   if([...sel.options].some(o=>o.value===cur))sel.value=cur}catch(e){}}
-function lvStop(){if(LV.src){try{LV.src.disconnect()}catch(e){}LV.src=null}if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}LV.on=false;$("lvStart").textContent="● Pornește intrarea";$("lvStart").classList.remove("on")}
-async function lvStart(){audio();lvStop();
+function lvStop(){if(LV.fileSrc){try{LV.fileSrc.stop()}catch(e){}LV.fileSrc=null}if(LV.src){try{LV.src.disconnect()}catch(e){}LV.src=null}if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}LV.on=false;$("lvStart").textContent="● Pornește intrarea";$("lvStart").classList.remove("on")}
+async function lvStart(){audio();lvStop();stopAll();
   if(!LV.an){LV.an=ac.createAnalyser();LV.an.fftSize=8192;LV.an.smoothingTimeConstant=.55;LV.bins=new Float32Array(LV.an.frequencyBinCount)}
   const v=$("lvSrc").value;
-  try{if(v==="song"){master.connect(LV.an);LV.src={disconnect:()=>master.disconnect(LV.an)};if(!sPlaying)playSong()}
+  try{if(v==="file"){const f=await new Promise(res=>{const inp=$("lvFile");inp.value="";inp.onchange=()=>res(inp.files[0]);inp.click()});if(!f)throw new Error("niciun fișier ales");
+      const buf=await ac.decodeAudioData(await f.arrayBuffer());const src=ac.createBufferSource();src.buffer=buf;src.loop=true;src.connect(LV.an);src.connect(master);src.start();LV.fileSrc=src;LV.src={disconnect:()=>{}};$("lvInfo").textContent="Probă: "+f.name+" (în buclă)"}
     else{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("browserul nu dă acces la microfon aici");
       LV.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:v==="default"?undefined:{exact:v},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
       LV.src=ac.createMediaStreamSource(LV.stream);LV.src.connect(LV.an);lvDevices()}   /* (never to the speakers: no feedback on stage) */
     LV.on=true;$("lvStart").textContent="■ Oprește intrarea";$("lvStart").classList.add("on");$("lvInfo").dataset.err=""}
   catch(err){$("lvInfo").textContent="Intrarea nu a pornit: "+err.message+(location.hostname.includes("claude")?" (în claude.ai microfonul e blocat: deschide gion.github.io/Felucca/eyes/)":"")}}
 $("lvStart").onclick=()=>LV.on?lvStop():lvStart();
+window.__lvStop=()=>{if(LV.on)lvStop()};
 $("lvSrc").addEventListener("change",()=>{if(LV.on)lvStart()});
 if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){lvDevices();navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener("devicechange",lvDevices)}
 const stage=$("stage");
