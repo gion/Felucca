@@ -100,6 +100,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
 <header class="band" style="padding-bottom:0"><h1 style="margin:0">There's music in your eyes</h1><p class="lead" style="margin:6px 0 0">Ce se întâmplă dacă tratăm sunetul ca pe lumină: culori, forme și timp, în șase pași. La final, fiecare melodie devine un cerc colorat care seamănă cu irisul unui ochi.</p></header>
 <nav class="tabs" id="tabs"></nav>
 <div class="fbar" id="fbar">
+  <span class="row" style="gap:6px;flex:1 1 100%;align-items:center"><button id="tBack" title="10 s înapoi">−10 s</button><button id="tPlay">▶</button><button id="tFwd" title="10 s înainte">+10 s</button>
+    <input id="tSeek" type="range" min="0" max="100" step="0.05" value="0" aria-label="poziția în piesă" style="flex:1;min-width:120px;height:44px"><span class="lbl mono" id="tTime">0:00 / 0:00</span></span>
   <span class="lbl">Izolează culorile:</span><span class="row" id="chips" style="gap:4px"></span>
   <button id="fAll">toate</button><button id="fWarm">calde</button><button id="fCool">reci</button><button id="fInv">inversează</button>
   <span class="lbl">frecvențe:</span><input id="fLo" type="range" min="24" max="108" value="24" aria-label="nota cea mai joasă"><input id="fHi" type="range" min="24" max="108" value="108" aria-label="nota cea mai înaltă"><span class="lbl mono" id="fLbl"></span>
@@ -269,6 +271,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
 </section>
 
 
+<section class="band intro" data-chap="7"><p class="kicker">Capitolul 7</p><h1>Live</h1><p class="lead">Până acum piesa era cunoscută dinainte: avea un început și un sfârșit. Pe scenă nu știi ce urmează. Aici semnalul vine în timp real, de la microfon sau dintr-o placă de sunet legată la mixer, și se transformă pe loc în lumină. Irisul nu se mai închide la final: se rotește continuu, ca un radar, și fiecare tură se suprapune peste cea veche. Scenele se pot schimba singure, ca proiecția din spatele scenei să nu fie cinci minute la fel.</p></section>
+<section class="band" data-chap="7">
+  <div class="row">
+    <select id="lvSrc" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;max-width:100%"><option value="song">sursă: piesa din pagină (cap. 4–6)</option></select>
+    <button id="lvStart">● Pornește intrarea</button><button id="lvFull">⛶ Ecran complet</button>
+    <label class="note" style="display:flex;align-items:center;gap:8px">sensibilitate <input id="lvGain" type="range" min="0.3" max="3" step="0.05" value="1" style="width:110px;height:44px"></label>
+  </div>
+  <div class="row" style="margin-top:8px" id="lvScenes"></div>
+  <div class="row" style="margin-top:8px"><button id="lvAuto" class="on">schimbare automată: pornită</button>
+    <label class="note" style="display:flex;align-items:center;gap:8px">la fiecare <input id="lvEvery" type="range" min="8" max="90" step="1" value="24" style="width:110px;height:44px"> <span id="lvEveryL" class="mono">24 s</span></label>
+    <label class="note" style="display:flex;align-items:center;gap:8px">o tură de iris = <input id="lvTurn" type="range" min="10" max="240" step="5" value="30" style="width:110px;height:44px"> <span id="lvTurnL" class="mono">30 s</span></label></div>
+  <div id="stage" style="position:relative;margin-top:12px;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;max-height:80vh"><canvas id="live" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+    <div id="lvHud" class="mono" style="position:absolute;left:12px;bottom:10px;font-size:12px;color:#fff8;pointer-events:none"></div></div>
+  <p class="note" id="lvInfo">Taste în ecran complet: 1–6 aleg scena, A pornește sau oprește schimbarea automată, H ascunde textul, F intră în ecran complet sau iese. Microfonul și placa de sunet cer permisiunea browserului și merg pe pagina publicată (gion.github.io), nu în fereastra din claude.ai. Pentru proiecție: ieșirea din mixer (aux sau înregistrare) în placa de sunet a laptopului, iar aici alegi intrarea ei.</p>
+</section>
 <div class="band chnav" id="chnav"></div>
 <script>
 {
@@ -683,17 +700,19 @@ const SONGS=[["Oda bucuriei · Beethoven",T(ODE,120)],["Twinkle, twinkle (Ah, vo
 let songAudio=null,songSrc=null,song=SONGS[0][1],songName=SONGS[0][0],sIdx=0,sPlaying=false,sT0=0,sNext=0,sTimer=null,trail=[],fp=new Array(12).fill(0),fpTotal=0;
 const sRow=$("songs");SONGS.forEach(([n,notes],i)=>{const b=document.createElement("button");b.textContent=n.split(" · ")[0];b.title=n;b.onclick=()=>loadSong(notes,n);sRow.appendChild(b)});
 function markSongs(){[...sRow.children].forEach(b=>b.classList.toggle("on",b.title===songName))}
-function loadSong(notes,name,buf){stopSong();songAudio=buf||null;song=[...notes].sort((a,b)=>a.t-b.t);songName=name;trail=[];fp.fill(0);fpTotal=0;markSongs();
+function loadSong(notes,name,buf){stopSong();sOff=0;songAudio=buf||null;song=[...notes].sort((a,b)=>a.t-b.t);songName=name;trail=[];fp.fill(0);fpTotal=0;markSongs();
   const len=song.length?Math.max(...song.map(n=>n.t+n.d)):0;$("songInfo").textContent=`${name} · ${song.length} note · ${Math.floor(len/60)}:${String(Math.round(len%60)).padStart(2,"0")}`}
 function voiceAt(m,t,d,v){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=midiHz(m);o.type="triangle";o.frequency.value=f;o2.frequency.value=f*2;
   const g2=ac.createGain();g2.gain.value=.15;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(master);const a=.09*v;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.015);g.gain.setTargetAtTime(a*.5,t+.015,.3);g.gain.setTargetAtTime(.0001,t+Math.max(.08,d),.18);
   o.start(t);o2.start(t);o.stop(t+d+1.2);o2.stop(t+d+1.2)}
+let sOff=0;const songLen=()=>song.length?Math.max(...song.map(n=>n.t+n.d)):0;
+const songNow=()=>sPlaying?ac.currentTime-sT0:(sOff>0?sOff:-1);
 function schedule(){const now=ac.currentTime-sT0;while(sNext<song.length&&song[sNext].t<now+.2){const n=song[sNext++];if(inF(n))voiceAt(n.m,sT0+n.t,n.d,n.v)}
-  if(sNext>=song.length&&now>Math.max(...song.map(n=>n.t+n.d))+1){stopSong();return}sTimer=setTimeout(schedule,50)}
-function playSong(){audio();if(!song.length)return;stopAll("song");stopSong();trail=[];fp.fill(0);fpTotal=0;sT0=ac.currentTime+.1;sNext=0;sPlaying=true;$("songPlay").textContent="■ Oprește";$("sPlay5").textContent="■ Oprește";$("aPlay").textContent="■ Oprește";
-  if(songAudio){songSrc=ac.createBufferSource();songSrc.buffer=songAudio;const hp=ac.createBiquadFilter(),lp=ac.createBiquadFilter();hp.type="highpass";lp.type="lowpass";hp.Q.value=lp.Q.value=.7;fNodes=[hp,lp];fltChanged();songSrc.connect(hp);hp.connect(lp);lp.connect(master);songSrc.start(sT0);songSrc.onended=()=>{if(sPlaying)stopSong()}}else schedule()}
-function stopSong(){sPlaying=false;clearTimeout(sTimer);if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}$("songPlay").textContent="▶ Cântă";$("sPlay5").textContent="▶ Cântă";$("aPlay").textContent="▶ Ascultă cu forme"}
+  if(sNext>=song.length&&now>songLen()+1){stopSong();sOff=0;return}sTimer=setTimeout(schedule,50)}
+function playSong(off){audio();if(!song.length)return;off=Math.max(0,Math.min(songLen()-.05,typeof off==="number"?off:sOff));stopAll("song");stopSong();trail=[];fp.fill(0);fpTotal=0;sT0=ac.currentTime+.1-off;sNext=song.findIndex(n=>n.t>=off);if(sNext<0)sNext=song.length;sPlaying=true;$("songPlay").textContent="■ Oprește";$("sPlay5").textContent="■ Oprește";$("aPlay").textContent="■ Oprește";
+  if(songAudio){songSrc=ac.createBufferSource();songSrc.buffer=songAudio;const hp=ac.createBiquadFilter(),lp=ac.createBiquadFilter();hp.type="highpass";lp.type="lowpass";hp.Q.value=lp.Q.value=.7;fNodes=[hp,lp];fltChanged();songSrc.connect(hp);hp.connect(lp);lp.connect(master);songSrc.start(ac.currentTime+.1,off);const me=songSrc;songSrc.onended=()=>{if(sPlaying&&songSrc===me){stopSong();sOff=0}}}else schedule()}
+function stopSong(){if(sPlaying&&ac)sOff=Math.max(0,ac.currentTime-sT0);sPlaying=false;clearTimeout(sTimer);if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}$("songPlay").textContent="▶ Cântă";$("sPlay5").textContent="▶ Cântă";$("aPlay").textContent="▶ Ascultă cu forme"}
 $("songPlay").onclick=()=>sPlaying?stopSong():playSong();
 $("ord3").onclick=()=>setOrder(!fifths);
 const _so=setOrder;setOrder=f=>{_so(f);$("ord3").textContent="Ordine: "+(f?"cercul cvintelor":"cromatică")};
@@ -727,7 +746,7 @@ const KMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],KMIN=[6
 function keyOf(h){let best=["",-2];const corr=(a,b)=>{const ma=a.reduce((x,y)=>x+y)/12,mb=b.reduce((x,y)=>x+y)/12;let n=0,da=0,db=0;for(let i=0;i<12;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return n/Math.sqrt(da*db||1)};
   for(let r=0;r<12;r++){const rot=h.map((_,i)=>h[(i+r)%12]);const c1=corr(rot,KMAJ),c2=corr(rot,KMIN);if(c1>best[1])best=[NAMES[r]+" major",c1];if(c2>best[1])best=[NAMES[r]+" minor",c2]}return best[0]}
 const ccn=$("constel"),rcv=$("ribbon");
-function drawSong(){const now=sPlaying?ac.currentTime-sT0:-1,sounding=song.filter(n=>now>=n.t&&now<n.t+n.d&&inF(n));
+function drawSong(){const now=songNow(),sounding=song.filter(n=>now>=n.t&&now<n.t+n.d&&inF(n));
   /* the fingerprint grows as the song plays */
   if(sPlaying)sounding.forEach(n=>{fp[n.m%12]+=1/60;fpTotal+=1/60});
   const top=sounding.length?sounding.reduce((a,b)=>b.m>a.m?b:a):null;
@@ -773,7 +792,7 @@ function drawSculpt(cv){const[W,H,x]=fit(cv||scv);if(!W)return;x.fillStyle="#060
   const Pr=(a,m,t)=>{const r=R*(.35+.65*(m-lo)/(hi-lo)),px=r*Math.cos(a),py=-r*Math.sin(a),pz=(t/len-.5)*L;
     /* time runs along the screen's x before turning: rotate the (pz, px, py) frame */
     const X=pz,Y=py,Z=px;const x1=X*cy-Z*sy,z1=X*sy+Z*cy,y2=Y*cp-z1*sp,z2=Y*sp+z1*cp,f=D/(D+z2);return[W/2+x1*f,H/2+y2*f,z2]},P=(pc,m,t)=>Pr(ang(pc,morph),m,t),ringAt=t=>Array.from({length:37},(_,i)=>Pr(i/36*2*Math.PI,hi,t));
-  const now=sPlaying?ac.currentTime-sT0:-1,ns=songF.length>3000?songF.slice(0,3000):songF;
+  const now=songNow(),ns=songF.length>3000?songF.slice(0,3000):songF;
   /* the time axis */
   const a0=P(0,lo,0),a1=P(0,lo,len);x.strokeStyle="#26262e";x.lineWidth=1;
   for(let k=0;k<=4;k++){const ring=ringAt(len*k/4);x.beginPath();ring.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.stroke()}
@@ -869,15 +888,139 @@ function drawChroma(){const cv=$("chroma"),[W,H,x]=fit(cv);if(!W)return;x.fillSt
   for(let pc=0;pc<12;pc++)if(!flt.pcs.has(pc)){x.fillStyle="rgba(6,6,8,.85)";x.fillRect(0,(11-pc)*H/12,W,H/12)}
   if(sPlaying&&songAudio){const t=ac.currentTime-sT0,px=t/(aFrames*aHopS)*W;x.fillStyle="#fff";x.fillRect(px,0,2,H)}}
 /* chapters */
-const CHT=["Sunet = lumină?","Culori și forme","În 3D","Forma unei piese","Formă + timp","Orice melodie"];
+const CHT=["Sunet = lumină?","Culori și forme","În 3D","Forma unei piese","Formă + timp","Orice melodie","Live"];
 const tabs=$("tabs");CHT.forEach((t,i)=>{const b=document.createElement("button");b.innerHTML=`<b>${i+1}</b>${t}`;b.onclick=()=>{location.hash="c"+(i+1)};tabs.appendChild(b)});
-function showCh(n){curCh=n;$("fbar").classList.toggle("show",n>=4);if(typeof stopAll==="function")stopAll();if(ac)ladderSound();document.querySelectorAll("[data-chap]").forEach(e=>e.classList.toggle("show",+e.dataset.chap===n));
+function showCh(n){curCh=n;$("fbar").classList.toggle("show",n>=4&&n<=6);if(typeof stopAll==="function")stopAll();if(ac)ladderSound();document.querySelectorAll("[data-chap]").forEach(e=>e.classList.toggle("show",+e.dataset.chap===n));
   [...tabs.children].forEach((b,i)=>b.classList.toggle("on",i+1===n));const nav=$("chnav");nav.innerHTML="";
   if(n>1){const b=document.createElement("button");b.textContent=`← ${n-1}. ${CHT[n-2]}`;b.onclick=()=>{location.hash="c"+(n-1)};nav.appendChild(b)}else nav.appendChild(document.createElement("span"));
-  if(n<6){const b=document.createElement("button");b.textContent=`${n+1}. ${CHT[n]} →`;b.onclick=()=>{location.hash="c"+(n+1)};nav.appendChild(b)}
+  if(n<7){const b=document.createElement("button");b.textContent=`${n+1}. ${CHT[n]} →`;b.onclick=()=>{location.hash="c"+(n+1)};nav.appendChild(b)}
   const top=tabs.getBoundingClientRect().top;if(top<0)tabs.scrollIntoView()}
-const chFromHash=()=>{const m=/^#c([1-6])$/.exec(location.hash);return m?+m[1]:1};
+const chFromHash=()=>{const m=/^#c([1-7])$/.exec(location.hash);return m?+m[1]:1};
 addEventListener("hashchange",()=>showCh(chFromHash()));showCh(chFromHash());
+
+
+/* transport: play, ±10 s, drag the playhead (chapters 4-6) */
+const fmtT=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;let tDrag=false;
+function seek(t){t=Math.max(0,Math.min(songLen(),t));if(sPlaying)playSong(t);else{sOff=t;trail=[]}}
+$("tPlay").onclick=()=>sPlaying?stopSong():playSong();
+$("tBack").onclick=()=>seek((sPlaying?ac.currentTime-sT0:sOff)-10);$("tFwd").onclick=()=>seek((sPlaying?ac.currentTime-sT0:sOff)+10);
+$("tSeek").addEventListener("input",e=>{tDrag=true;sOff=+e.target.value;if(!sPlaying)trail=[]});
+$("tSeek").addEventListener("change",e=>{tDrag=false;seek(+e.target.value)});
+requestAnimationFrame(function tLoop(){const L=songLen(),t=sPlaying?Math.min(L,ac.currentTime-sT0):sOff;
+  if(curCh>=4&&curCh<=6){if(!tDrag){$("tSeek").max=L||1;$("tSeek").value=Math.max(0,t)}$("tTime").textContent=`${fmtT(Math.max(0,t))} / ${fmtT(L)}`;$("tPlay").textContent=sPlaying?"■":"▶"}
+  requestAnimationFrame(tLoop)});
+
+/* ---------- 12. live: microphone / audio interface -> analyser -> note energies -> scenes */
+const LV={an:null,src:null,stream:null,on:false,scene:0,auto:true,every:24,turn:30,lastSwitch:0,hud:true,
+  E:new Float32Array(64),prev:new Float32Array(64),agc:1e-3,flux:[],onsets:[],parts:[],trail:[],loud:0,iris:null,irisA:0,fade:1,prevScene:0};
+const LV_LO=33,LV_N=64;
+const SCENES=["Iris","Constelație","Spirală 3D","Cascadă","Artificii","Lissajous"];
+SCENES.forEach((n,i)=>{const b=document.createElement("button");b.textContent=(i+1)+" "+n;b.onclick=()=>lvScene(i,true);$("lvScenes").appendChild(b)});
+function lvScene(i,manual){if(i===LV.scene)return;LV.prevScene=LV.scene;LV.scene=i;LV.fade=0;LV.lastSwitch=performance.now();
+  [...$("lvScenes").children].forEach((b,k)=>b.classList.toggle("on",k===i))}
+lvScene(0);[...$("lvScenes").children][0].classList.add("on");
+$("lvAuto").onclick=e=>{LV.auto=!LV.auto;e.target.classList.toggle("on",LV.auto);e.target.textContent="schimbare automată: "+(LV.auto?"pornită":"oprită");LV.lastSwitch=performance.now()};
+$("lvEvery").addEventListener("input",e=>{LV.every=+e.target.value;$("lvEveryL").textContent=LV.every+" s"});
+$("lvTurn").addEventListener("input",e=>{LV.turn=+e.target.value;$("lvTurnL").textContent=LV.turn+" s"});
+async function lvDevices(){try{const d=await navigator.mediaDevices.enumerateDevices(),sel=$("lvSrc"),cur=sel.value;
+  sel.innerHTML='<option value="song">sursă: piesa din pagină (cap. 4–6)</option><option value="default">sursă: microfon / intrarea implicită</option>';
+  d.filter(x=>x.kind==="audioinput"&&x.deviceId&&x.deviceId!=="default").forEach((x,i)=>{const o=document.createElement("option");o.value=x.deviceId;o.textContent="sursă: "+(x.label||"intrare audio "+(i+1));sel.appendChild(o)});
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur}catch(e){}}
+function lvStop(){if(LV.src){try{LV.src.disconnect()}catch(e){}LV.src=null}if(LV.stream){LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null}LV.on=false;$("lvStart").textContent="● Pornește intrarea";$("lvStart").classList.remove("on")}
+async function lvStart(){audio();lvStop();
+  if(!LV.an){LV.an=ac.createAnalyser();LV.an.fftSize=8192;LV.an.smoothingTimeConstant=.55;LV.bins=new Float32Array(LV.an.frequencyBinCount)}
+  const v=$("lvSrc").value;
+  try{if(v==="song"){master.connect(LV.an);LV.src={disconnect:()=>master.disconnect(LV.an)};if(!sPlaying)playSong()}
+    else{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("browserul nu dă acces la microfon aici");
+      LV.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:v==="default"?undefined:{exact:v},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      LV.src=ac.createMediaStreamSource(LV.stream);LV.src.connect(LV.an);lvDevices()}   /* (never to the speakers: no feedback on stage) */
+    LV.on=true;$("lvStart").textContent="■ Oprește intrarea";$("lvStart").classList.add("on");$("lvInfo").dataset.err=""}
+  catch(err){$("lvInfo").textContent="Intrarea nu a pornit: "+err.message+(location.hostname.includes("claude")?" (în claude.ai microfonul e blocat: deschide gion.github.io/Felucca/eyes/)":"")}}
+$("lvStart").onclick=()=>LV.on?lvStop():lvStart();
+$("lvSrc").addEventListener("change",()=>{if(LV.on)lvStart()});
+if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){lvDevices();navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener("devicechange",lvDevices)}
+const stage=$("stage");
+function lvFull(){if(document.fullscreenElement)document.exitFullscreen();else(stage.requestFullscreen?stage.requestFullscreen():Promise.reject()).catch(()=>{$("lvInfo").textContent="Ecranul complet e blocat în această fereastră: deschide pagina publicată."})}
+$("lvFull").onclick=lvFull;
+document.addEventListener("fullscreenchange",()=>{stage.style.borderRadius=document.fullscreenElement?"0":"14px";stage.style.maxHeight=document.fullscreenElement?"none":"80vh"});
+addEventListener("keydown",e=>{if(curCh!==7||e.metaKey||e.ctrlKey||e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;const k=e.key.toLowerCase();
+  if(k>="1"&&k<="6"){lvScene(+k-1,true);e.preventDefault()}else if(k==="a")$("lvAuto").click();else if(k==="h"){LV.hud=!LV.hud}else if(k==="f")lvFull()});
+/* analysis, once a frame: note energies (a quarter tone around each note), overtones pulled down, auto gain, onsets */
+function lvAnalyse(){const an=LV.an;if(!an||!LV.on)return null;an.getFloatFrequencyData(LV.bins);const sr=ac.sampleRate,N=an.fftSize,g=+$("lvGain").value;
+  const E=LV.E;LV.prev.set(E);let tot=0,mx=0;
+  for(let k=0;k<LV_N;k++){const f=midiHz(LV_LO+k),c=Math.round(f*N/sr),w=Math.floor(f*(Math.pow(2,1/48)-1)*N/sr);let m=0;
+    for(let b=Math.max(1,c-w);b<=c+w;b++){const v=Math.pow(10,LV.bins[b]/20);if(v>m)m=v}E[k]=m}
+  for(let k=0;k<LV_N;k++){const v=E[k];if(k+12<LV_N)E[k+12]=Math.max(0,E[k+12]-.5*v);if(k+19<LV_N)E[k+19]=Math.max(0,E[k+19]-.3*v)}
+  for(let k=0;k<LV_N;k++){mx=Math.max(mx,E[k]);tot+=E[k]}
+  LV.agc=Math.max(mx,LV.agc*.995,1e-5);
+  const nE=Array.from(E,v=>Math.min(1,v/LV.agc*g));
+  let fl=0;for(let k=0;k<LV_N;k++)fl+=Math.max(0,E[k]-LV.prev[k]);fl/=LV.agc;
+  LV.flux.push(fl);if(LV.flux.length>45)LV.flux.shift();const mean=LV.flux.reduce((a,b)=>a+b,0)/LV.flux.length,sd=Math.sqrt(LV.flux.reduce((a,b)=>a+(b-mean)**2,0)/LV.flux.length);
+  const onset=fl>mean+1.6*sd&&fl>.15&&performance.now()-(LV.lastOnset||0)>90;if(onset)LV.lastOnset=performance.now();
+  const chroma=new Array(12).fill(0);nE.forEach((v,k)=>chroma[(LV_LO+k)%12]+=v);const cm=Math.max(...chroma,1e-6);
+  const notes=[];for(let k=0;k<LV_N;k++)if(nE[k]>.45&&(k===0||E[k]>=E[k-1])&&(k===LV_N-1||E[k]>=E[k+1]))notes.push({m:LV_LO+k,v:nE[k]});
+  notes.sort((a,b)=>b.v-a.v);notes.length=Math.min(notes.length,5);
+  LV.loud=LV.loud*.8+.2*Math.min(1,tot/LV.agc*g/8);
+  return{nE,chroma:chroma.map(v=>v/cm),notes,onset,loud:LV.loud}}
+function mixOf(chroma,pow){let s=[0,0,0],w=0;chroma.forEach((v,pc)=>{const q=Math.pow(v,pow||2),c=pcCol(pc);s=s.map((x,i)=>x+c[i]*q);w+=q});return w?s.map(v=>v/w|0):[0,0,0]}
+/* the scenes: each draws on a canvas that keeps a little of the last frame, so movement leaves light behind */
+function lvDraw(){const cv=$("live"),[W,H,x]=fit(cv);if(!W)return;const A=lvAnalyse(),t=performance.now()/1000;
+  if(!A){x.fillStyle="#000";x.fillRect(0,0,W,H);x.fillStyle="#8d8b99";x.font="16px Space Grotesk, sans-serif";x.textAlign="center";x.fillText("alege o sursă și pornește intrarea",W/2,H/2);return}
+  if(LV.auto&&performance.now()-LV.lastSwitch>LV.every*1000)lvScene((LV.scene+1+(Math.random()*2|0))%SCENES.length);
+  LV.fade=Math.min(1,LV.fade+.02);
+  const col=mixOf(A.chroma,3),cx=W/2,cy=H/2,S=Math.min(W,H);
+  x.fillStyle=`rgba(0,0,0,${LV.scene===3?1:.16+.3*(1-LV.fade)})`;x.fillRect(0,0,W,H);
+  /* a breathing glow of the blended colour behind every scene */
+  const gl=x.createRadialGradient(cx,cy,0,cx,cy,S*.8);gl.addColorStop(0,`rgba(${col},${.08+.25*A.loud})`);gl.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=gl;x.fillRect(0,0,W,H);
+  if(A.onset){A.notes.slice(0,3).forEach(n=>{const c=pcCol(n.m%12);for(let i=0;i<14+30*A.loud;i++){const a=Math.random()*6.283,sp=(1+Math.random()*4)*(.6+A.loud);LV.parts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,c,l:1,pc:n.m%12})}})}
+  if(A.notes[0]&&(!LV.trail.length||LV.trail[LV.trail.length-1].m!==A.notes[0].m)){LV.trail.push({m:A.notes[0].m,t});if(LV.trail.length>60)LV.trail.shift()}
+  const sc=LV.scene;x.globalAlpha=LV.fade;
+  if(sc===0)lvIris(x,W,H,A);else if(sc===1)lvConst(x,W,H,A);else if(sc===2)lvHelix(x,W,H,A,t);else if(sc===3)lvFall(x,W,H,A);else if(sc===4)lvFire(x,W,H,A);else lvLiss(x,W,H,A,t);
+  x.globalAlpha=1;
+  /* particles live across scenes */
+  const born=[];LV.parts=LV.parts.filter(p=>p.l>.02);for(const p of LV.parts){p.x+=p.vx*S/400;p.y+=p.vy*S/400;p.vy+=p.rocket?.06:.02;p.l*=p.rocket?.995:.965;
+    if(p.rocket&&p.vy>-.3){p.l=0;for(let i=0;i<40;i++){const a=Math.random()*6.283,sp=.8+Math.random()*3;born.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,c:p.c,l:1})}continue}
+    x.fillStyle=`rgba(${p.c},${p.l})`;x.beginPath();x.arc(p.x,p.y,p.rocket?2.5:2+2.5*p.l,0,7);x.fill()}LV.parts.push(...born);
+  if(LV.parts.length>900)LV.parts.splice(0,LV.parts.length-900);
+  $("lvHud").textContent=LV.hud?`${SCENES[sc]} · ${A.notes.map(n=>NAMES[n.m%12]).join(" ")}${LV.auto?" · auto":""}`:""}
+function lvIris(x,W,H,A){const S=Math.min(W,H),D=Math.round(S*.92);
+  if(!LV.iris||LV.iris.width!==D){LV.iris=document.createElement("canvas");LV.iris.width=LV.iris.height=D}
+  const ix=LV.iris.getContext("2d"),c=D/2,R=D*.48,rp=R*.22,step=2*Math.PI/(LV.turn*60),a0=LV.irisA-Math.PI/2,a1=a0+step*1.8;LV.irisA=(LV.irisA+step)%(2*Math.PI);
+  /* the new wedge: brightest at the height of the strongest note */
+  const col=mixOf(A.chroma,2.5),top=A.notes[0]?A.notes[0].m:60,rn=rp+(R-rp)*(.2+.75*(top-LV_LO)/LV_N),e=Math.min(1,.15+A.loud*1.4);
+  ix.save();ix.globalCompositeOperation="source-over";const g=ix.createRadialGradient(c,c,rp,c,c,R),k=(rn-rp)/(R-rp);
+  const at=m=>`rgba(${col.map(v=>v*m|0)},${e})`;g.addColorStop(0,at(.15));g.addColorStop(Math.max(.01,k*.6),at(.55));g.addColorStop(Math.min(.98,k),at(1));g.addColorStop(Math.min(.99,k+.12),at(.6));g.addColorStop(1,at(.1));
+  ix.fillStyle=g;ix.beginPath();ix.moveTo(c+rp*Math.cos(a0),c+rp*Math.sin(a0));ix.arc(c,c,R,a0,a1);ix.arc(c,c,rp,a1,a0,true);ix.closePath();ix.fill();
+  if(Math.random()<.5){const a=a0+Math.random()*step,r0=rp*1.1,r1=r0+(R-r0)*(.4+Math.random()*.6);ix.globalCompositeOperation="lighter";ix.strokeStyle=`rgba(${col},.18)`;ix.lineWidth=1;ix.beginPath();ix.moveTo(c+r0*Math.cos(a),c+r0*Math.sin(a));ix.lineTo(c+r1*Math.cos(a),c+r1*Math.sin(a));ix.stroke()}
+  ix.restore();
+  const ox=(W-D)/2,oy=(H-D)/2;x.strokeStyle=`rgba(${col},.25)`;x.lineWidth=2;x.beginPath();x.arc(W/2,H/2,R,0,7);x.stroke();x.drawImage(LV.iris,ox,oy);
+  const pr=rp*(1.05-.35*A.loud);x.fillStyle="#000";x.beginPath();x.arc(W/2,H/2,pr,0,7);x.fill();          /* the pupil follows the loudness */
+  x.fillStyle="rgba(255,255,255,.7)";x.beginPath();x.arc(W/2-D*.04,H/2-D*.045,D*.016,0,7);x.fill();
+  x.strokeStyle="#ffffff50";x.beginPath();x.moveTo(W/2+pr*Math.cos(a1),H/2+pr*Math.sin(a1));x.lineTo(W/2+R*Math.cos(a1),H/2+R*Math.sin(a1));x.stroke()}
+function lvConst(x,W,H,A){const cx=W/2,cy=H/2,R=Math.min(W,H)*.38,P=(pc,r)=>{const a=ang(pc,morph);return[cx+(r||R)*Math.cos(a),cy+(r||R)*Math.sin(a)]};
+  const order=[...Array(12).keys()].map(i=>morph>.5?(i*7)%12:i),pts=order.map(pc=>[...P(pc,R*(.15+.85*A.chroma[pc])),pcCol(pc),pc]);const mc=mixOf(A.chroma,2);
+  x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fillStyle=`rgba(${mc},${.12+.25*A.loud})`;x.fill();x.strokeStyle=`rgba(${mc},.7)`;x.lineWidth=2;x.stroke();
+  pts.forEach(([a,b,c,pc])=>{const v=A.chroma[pc];if(v<.2)return;const g=x.createRadialGradient(a,b,0,a,b,R*.35*v);g.addColorStop(0,`rgba(${c},${.5*v})`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.beginPath();x.arc(a,b,R*.35*v,0,7);x.fill()});
+  const tr=LV.trail.slice(-24);tr.forEach((n,i)=>{if(!i)return;const[a,b]=P(tr[i-1].m%12),[c,d]=P(n.m%12),al=i/tr.length;x.strokeStyle=`rgba(${pcCol(n.m%12)},${al})`;x.lineWidth=1+3*al;x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()});
+  for(let pc=0;pc<12;pc++){const[a,b]=P(pc),v=A.chroma[pc],c=pcCol(pc);x.fillStyle=`rgba(${c},${.25+.75*v})`;x.beginPath();x.arc(a,b,4+14*v*v,0,7);x.fill()}}
+function lvHelix(x,W,H,A,t){const S=Math.min(W,H),R=S*.3,yw=t*.25,cy=Math.cos(yw),sy=Math.sin(yw),cp=Math.cos(.35),sp=Math.sin(.35),hs=S*.75/LV_N;
+  const P=m=>{const a=ang(m%12,0),px=R*Math.cos(a),pz=R*Math.sin(a),py=-(m-LV_LO-LV_N/2)*hs,x1=px*cy-pz*sy,z1=px*sy+pz*cy,y2=py*cp-z1*sp,z2=py*sp+z1*cp,f=S*1.6/(S*1.6+z2);return[W/2+x1*f,H/2+y2*f,z2]};
+  x.strokeStyle="#ffffff22";x.lineWidth=1;x.beginPath();for(let m=LV_LO;m<LV_LO+LV_N;m++){const[a,b]=P(m);m===LV_LO?x.moveTo(a,b):x.lineTo(a,b)}x.stroke();
+  const on=[];for(let k=0;k<LV_N;k++){const m=LV_LO+k,v=A.nE[k],[a,b,z]=P(m),c=pcCol(m%12);if(v>.3)on.push([a,b,c]);x.fillStyle=`rgba(${c},${.2+.8*v})`;x.beginPath();x.arc(a,b,3+14*v,0,7);x.fill()}
+  if(on.length>2)fillBlend(x,on,.35)}
+function lvFall(x,W,H,A){/* a waterfall: each frame one row of the 12 colours, scrolling up */
+  if(!LV.fallCv||LV.fallCv.width!==W||LV.fallCv.height!==H){LV.fallCv=document.createElement("canvas");LV.fallCv.width=W;LV.fallCv.height=H}
+  const fx=LV.fallCv.getContext("2d");fx.drawImage(LV.fallCv,0,-3);const cw=W/LV_N;
+  for(let k=0;k<LV_N;k++){const v=A.nE[k],c=pcCol((LV_LO+k)%12);fx.fillStyle=`rgb(${c.map(q=>q*v*v|0)})`;fx.fillRect(k*cw,H-3,cw+1,3)}
+  x.drawImage(LV.fallCv,0,0);const g=x.createLinearGradient(0,0,0,H*.4);g.addColorStop(0,"rgba(0,0,0,.9)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,H*.4)}
+function lvFire(x,W,H,A){/* fireworks: every note a rocket from its own place on the floor */
+  A.notes.forEach(n=>{if(Math.random()<.25+.5*A.loud){const c=pcCol(n.m%12),px=W*(.05+.9*(n.m-LV_LO)/LV_N);LV.parts.push({x:px,y:H,vx:(Math.random()-.5)*.6,vy:-(4+5*n.v),c,l:1,rocket:1})}});
+  if(A.onset){const n=A.notes[0];if(n){const c=pcCol(n.m%12),px=W*(.1+.8*Math.random()),py=H*(.2+.4*Math.random());for(let i=0;i<60;i++){const a=Math.random()*6.283,sp=1+Math.random()*4;LV.parts.push({x:px,y:py,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,c,l:1})}}}}
+function lvLiss(x,W,H,A,t){const n=A.notes;if(n.length<1)return;const f1=midiHz(n.length>1?Math.min(n[0].m,n[1].m):n[0].m),f2=n.length>1?midiHz(Math.max(n[0].m,n[1].m)):f1*1.5,R=Math.min(W,H)*.42,T=.03;
+  const c1=pcCol(Math.round(69+12*Math.log2(f1/440))%12),c2=pcCol(Math.round(69+12*Math.log2(f2/440))%12),c=c1.map((v,i)=>Math.min(255,(v+c2[i])*.7|0));
+  x.strokeStyle=`rgb(${c})`;x.lineWidth=1.5+3*A.loud;x.shadowColor=`rgb(${c})`;x.shadowBlur=16;x.beginPath();
+  for(let i=0;i<=1400;i++){const tt=t+T*i/1400,px=W/2+R*Math.sin(2*Math.PI*f1*tt/8),py=H/2-R*Math.sin(2*Math.PI*f2*tt/8);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();x.shadowBlur=0}
+requestAnimationFrame(function lvLoop(){if(curCh===7||document.fullscreenElement===stage)lvDraw();requestAnimationFrame(lvLoop)});
 
 (function loop3(){drawVoice();const set=VSETS[vsSel][1];drawHelix(vhc,{pcs:set,ms:voicing(set,spread)},false);requestAnimationFrame(loop3)})();
 
