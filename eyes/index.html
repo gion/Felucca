@@ -257,11 +257,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
 <section class="band intro" data-chap="6"><p class="kicker">Capitolul 6</p><h1>Orice melodie</h1><p class="lead">Până acum am folosit note scrise. O înregistrare reală e doar o undă. Pagina o desface în frecvențe (o transformată Fourier, de vreo 20 de ori pe secundă), găsește notele care ies în evidență și le dă culorile lor. Rezultatul e o estimare: vocea, tobele și armonicele încurcă puțin detectarea. Dar forma ei e a piesei și numai a ei.</p></section>
 <section class="band" data-chap="6">
   <div class="row">
-    <label class="drop" id="adrop" style="flex:1;min-width:240px">trage aici un fișier audio (mp3, wav, m4a…), ori <u>alege-l</u><input id="aFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden></label>
+    <label class="drop" id="adrop" style="flex:1;min-width:240px">trage aici un fișier audio sau video (mp3, wav, m4a, mp4, mov…), ori <u>alege-l</u><input id="aFile" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.mov,.m4v,.webm" hidden></label>
+    <label class="btn" id="aVidPick" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer">🎬 Video din galerie<input id="aVidFile" type="file" accept="video/*" hidden></label>
     <button id="aPlay" disabled>▶ Ascultă cu forme</button>
   </div>
+  <video id="aVid" muted playsinline preload="auto" style="display:none;width:100%;max-height:46vh;border-radius:12px;background:#000;margin:8px 0"></video>
   <div class="meter" style="height:8px"><i id="aProg" style="width:0"></i></div>
-  <p class="note" id="aInfo">Analizează cel mult primele 5 minute. Fișierul rămâne în browserul tău. Un link de YouTube nu poate fi citit de aici, așa că folosește un fișier.</p>
+  <p class="note" id="aInfo">Analizează cel mult primele 5 minute. Fișierul rămâne în browserul tău. Merge și un video (de pe telefon, din galerie): pagina îi scoate sunetul și îl redă sincronizat cu formele. Un link de YouTube nu poate fi citit de aici, așa că folosește un fișier.</p>
   <div class="fig" style="min-height:150px;margin-top:8px"><canvas id="chroma"></canvas></div>
   <div class="geo" style="margin-top:16px">
     <div class="fig" style="min-height:380px"><canvas id="aSigil"></canvas></div>
@@ -274,7 +276,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--glow)}
 <section class="band intro" data-chap="7"><p class="kicker">Capitolul 7</p><h1>Live</h1><p class="lead">Până acum piesa era cunoscută dinainte: avea un început și un sfârșit. Pe scenă nu știi ce urmează. Aici semnalul vine în timp real, de la microfon sau dintr-o placă de sunet legată la mixer, și se transformă pe loc în lumină. Irisul nu se mai închide la final: se rotește continuu, ca un radar, și fiecare tură se suprapune peste cea veche. Scenele se pot schimba singure, ca proiecția din spatele scenei să nu fie cinci minute la fel.</p></section>
 <section class="band" data-chap="7">
   <div class="row">
-    <select id="lvSrc" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;max-width:100%"><option value="default">sursă: microfon / intrarea implicită</option><option value="file">sursă: un fișier audio (pentru probă)</option></select><input id="lvFile" type="file" accept="audio/*" hidden>
+    <select id="lvSrc" style="font:inherit;font-size:15px;min-height:44px;background:#1d1d24;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 8px;max-width:100%"><option value="default">sursă: microfon / intrarea implicită</option><option value="file">sursă: un fișier audio sau video (pentru probă)</option></select><input id="lvFile" type="file" accept="audio/*,video/*" hidden>
     <button id="lvStart">● Pornește intrarea</button><button id="lvFull">⛶ Ecran complet</button>
     <label class="note" style="display:flex;align-items:center;gap:8px">sensibilitate <input id="lvGain" type="range" min="0.3" max="3" step="0.05" value="1" style="width:110px;height:44px"></label>
   </div>
@@ -700,7 +702,9 @@ const SONGS=[["Oda bucuriei · Beethoven",T(ODE,120)],["Twinkle, twinkle (Ah, vo
 let songAudio=null,songSrc=null,song=SONGS[0][1],songName=SONGS[0][0],sIdx=0,sPlaying=false,sT0=0,sNext=0,sTimer=null,trail=[],fp=new Array(12).fill(0),fpTotal=0;
 const sRow=$("songs");SONGS.forEach(([n,notes],i)=>{const b=document.createElement("button");b.textContent=n.split(" · ")[0];b.title=n;b.onclick=()=>loadSong(notes,n);sRow.appendChild(b)});
 function markSongs(){[...sRow.children].forEach(b=>b.classList.toggle("on",b.title===songName))}
-function loadSong(notes,name,buf){stopSong();sOff=0;songAudio=buf||null;song=[...notes].sort((a,b)=>a.t-b.t);songName=name;trail=[];fp.fill(0);fpTotal=0;markSongs();
+let aVidName=null;const isVid=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name);
+function vidSync(play,off){const v=$("aVid");if(!aVidName||aVidName!==songName)return;if(play){try{v.currentTime=off}catch(e){}v.play().catch(()=>{})}else v.pause()}
+function loadSong(notes,name,buf){stopSong();if(name!==aVidName){const v=$("aVid");v.pause();v.style.display="none"}sOff=0;songAudio=buf||null;song=[...notes].sort((a,b)=>a.t-b.t);songName=name;trail=[];fp.fill(0);fpTotal=0;markSongs();
   const len=song.length?Math.max(...song.map(n=>n.t+n.d)):0;$("songInfo").textContent=`${name} · ${song.length} note · ${Math.floor(len/60)}:${String(Math.round(len%60)).padStart(2,"0")}`}
 function voiceAt(m,t,d,v){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=midiHz(m);o.type="triangle";o.frequency.value=f;o2.frequency.value=f*2;
   const g2=ac.createGain();g2.gain.value=.15;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(master);const a=.09*v;
@@ -710,9 +714,9 @@ let sOff=0;const songLen=()=>song.length?Math.max(...song.map(n=>n.t+n.d)):0;
 const songNow=()=>sPlaying?ac.currentTime-sT0:(sOff>0?sOff:-1);
 function schedule(){const now=ac.currentTime-sT0;while(sNext<song.length&&song[sNext].t<now+.2){const n=song[sNext++];if(inF(n))voiceAt(n.m,sT0+n.t,n.d,n.v)}
   if(sNext>=song.length&&now>songLen()+1){stopSong();sOff=0;return}sTimer=setTimeout(schedule,50)}
-function playSong(off){audio();if(!song.length)return;off=Math.max(0,Math.min(songLen()-.05,typeof off==="number"?off:sOff));stopAll("song");stopSong();trail=[];fp.fill(0);fpTotal=0;sT0=ac.currentTime+.1-off;sNext=song.findIndex(n=>n.t>=off);if(sNext<0)sNext=song.length;sPlaying=true;$("songPlay").textContent="■ Oprește";$("sPlay5").textContent="■ Oprește";$("aPlay").textContent="■ Oprește";
+function playSong(off){audio();if(!song.length)return;off=Math.max(0,Math.min(songLen()-.05,typeof off==="number"?off:sOff));stopAll("song");stopSong();trail=[];fp.fill(0);fpTotal=0;sT0=ac.currentTime+.1-off;sNext=song.findIndex(n=>n.t>=off);if(sNext<0)sNext=song.length;sPlaying=true;vidSync(true,off);$("songPlay").textContent="■ Oprește";$("sPlay5").textContent="■ Oprește";$("aPlay").textContent="■ Oprește";
   if(songAudio){songSrc=ac.createBufferSource();songSrc.buffer=songAudio;const hp=ac.createBiquadFilter(),lp=ac.createBiquadFilter();hp.type="highpass";lp.type="lowpass";hp.Q.value=lp.Q.value=.7;fNodes=[hp,lp];fltChanged();songSrc.connect(hp);hp.connect(lp);lp.connect(master);songSrc.start(ac.currentTime+.1,off);const me=songSrc;songSrc.onended=()=>{if(sPlaying&&songSrc===me){stopSong();sOff=0}}}else schedule()}
-function stopSong(){if(sPlaying&&ac)sOff=Math.max(0,ac.currentTime-sT0);sPlaying=false;clearTimeout(sTimer);if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}$("songPlay").textContent="▶ Cântă";$("sPlay5").textContent="▶ Cântă";$("aPlay").textContent="▶ Ascultă cu forme"}
+function stopSong(){if(sPlaying&&ac)sOff=Math.max(0,ac.currentTime-sT0);sPlaying=false;vidSync(false);clearTimeout(sTimer);if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}$("songPlay").textContent="▶ Cântă";$("sPlay5").textContent="▶ Cântă";$("aPlay").textContent="▶ Ascultă cu forme"}
 $("songPlay").onclick=()=>sPlaying?stopSong():playSong();
 $("ord3").onclick=()=>setOrder(!fifths);
 const _so=setOrder;setOrder=f=>{_so(f);$("ord3").textContent="Ordine: "+(f?"cercul cvintelor":"cromatică")};
@@ -873,9 +877,13 @@ async function analyse(buf,name){
   prog.style.width="100%";aSong=true;notes.sort((a,b)=>a.t-b.t);loadSong(notes.slice(0,8000),name,buf);
   info.textContent=`${name}: ${notes.length} note estimate în ${Math.floor(len/sr/60)}:${String(Math.round(len/sr%60)).padStart(2,"0")} · tonalitate probabilă: ${keyOf(Array.from({length:12},(_,pc)=>{let t=0;for(let f=0;f<frames;f++)t+=aChroma[f*12+pc];return t}))}`;
   $("aPlay").disabled=false}
-async function loadAudio(f){audio();$("aInfo").textContent="decodez…";$("aProg").style.width="2%";
-  try{const buf=await ac.decodeAudioData(await f.arrayBuffer());await analyse(buf,f.name.replace(/\.[^.]+$/,""))}
-  catch(err){$("aInfo").textContent="Nu l-am putut citi: "+(err.message||"format necunoscut");$("aProg").style.width="0"}}
+async function loadAudio(f){audio();const vid=isVid(f),name=f.name.replace(/\.[^.]+$/,"");$("aInfo").textContent=vid?"scot sunetul din video…":"decodez…";$("aProg").style.width="2%";
+  try{const buf=await ac.decodeAudioData(await f.arrayBuffer());
+    const v=$("aVid");if(v.dataset.url)URL.revokeObjectURL(v.dataset.url);
+    if(vid){v.dataset.url=v.src=URL.createObjectURL(f);v.style.display="block";aVidName=name}else{v.removeAttribute("src");v.dataset.url="";v.style.display="none";aVidName=null}
+    await analyse(buf,name)}
+  catch(err){$("aInfo").textContent=vid?"N-am putut scoate sunetul din acest video. Încearcă un .mp4 sau un .mov (cum le face telefonul).":"Nu l-am putut citi: "+(err.message||"format necunoscut");$("aProg").style.width="0"}}
+$("aVidFile").addEventListener("change",e=>e.target.files[0]&&loadAudio(e.target.files[0]));
 $("aFile").addEventListener("change",e=>e.target.files[0]&&loadAudio(e.target.files[0]));
 const adrop=$("adrop");["dragenter","dragover"].forEach(t=>adrop.addEventListener(t,e=>{e.preventDefault();adrop.classList.add("over")}));
 ["dragleave","drop"].forEach(t=>adrop.addEventListener(t,e=>{e.preventDefault();adrop.classList.remove("over")}));
